@@ -21,52 +21,87 @@ const PLACEHOLDER_IMAGE = 'images/placeholder.webp';
  * (for the `main` list) to compare a run with the one before it. `brief(counts)` is the
  * one-line result for run lists; `explain(report)` gives the headline and what to check.
  */
+/** How the data tools can run: new amiibo, the ones we have, or both (`mode` input). */
+const MODES = [
+  { value: 'new', label: 'Find new', help: 'Amiibo we don’t have yet (and real ids for temporary ones).' },
+  { value: 'update', label: 'Refresh existing', help: 'Better details for amiibo we have: empty fields, pictures, guesses, release dates.' },
+  { value: 'full', label: 'Full sweep', help: 'Both, in one pull request.' },
+];
+const modeName = (value) => MODES.find((mode) => mode.value === value)?.label || value;
+/** What a mode's pull request holds: a run in another mode replaces it, so this is what would be lost. */
+const MODE_HOLDS = { new: ['new amiibo'], update: ['refreshed details'], full: ['new amiibo', 'refreshed details'] };
+
+/** The lists both data tools' reports can have (Find new, then Refresh). */
+const TOOL_SECTIONS = {
+  added: { title: 'New amiibo', help: 'Not in the catalogue yet. Merging the pull request adds them.', key: (item) => `${item.name}|${item.amiiboSeries}` },
+  promoted: { title: 'Real ids found', help: 'AmiiboAPI now has the real id of an amiibo we added with a temporary one. Merging switches to the real id; the app moves copies and wishlist entries over by itself.' },
+  changes: { title: 'Changes', help: 'What merging changes on amiibo we have. Each one fills an empty field or picture, replaces a value a tool guessed, or corrects a release date.', key: (item) => `${item.id}|${item.field}|${item.to}` },
+  pending: { title: 'Already in the other tool’s pull request', help: 'The other data tool’s open pull request already adds these, so they weren’t added twice. Merge or close that one; the next run here sees the result.', fold: true },
+  ambiguous: { title: 'Same name as more than one (not added)', help: 'The name matches several amiibo we have, so the tool can’t tell whether it’s new. If one is really missing, add it in Catalogue.', fold: true },
+  unmatched: { title: 'Not added', help: 'A source lists these, but they weren’t added. Almost all are older amiibo we already have under a slightly different name: nothing to do. Act only on lines that say “add by hand”, or if one is really missing.', fold: true },
+  disagreements: { title: 'A source disagrees (not changed)', help: 'Ours stays as it is. Usually ours is right (sources mix up re-releases and bundles). If the source is right, fix it with Edit; the tools never overwrite your edits.', fold: true },
+  kept: { title: 'Your edits kept', help: 'You set these by hand, so the tool left them alone even though a source says otherwise.', fold: true },
+  notMatched: { title: 'Same name, different amiibo (not used)', help: 'A source has an amiibo with the same name as one of ours, but in another series and with no release date in common, so it was ignored (Monster Hunter’s Rudy isn’t the Animal Crossing card).', fold: true },
+  filled: { title: 'Filled', help: 'Empty fields on amiibo we already have, filled from a source.' },
+  conflicts: { title: 'Sources disagree (not applied)', help: 'The sources gave different values, so nothing was changed.', fold: true },
+  skipped: { title: 'Skipped by you', help: 'You dropped these from an earlier pull request (of either tool), so they were left out. Allow one again on the tool’s page where you dropped it.', fold: true },
+};
+
+/** "3 new amiibo, 12 changes": the one-line result of a data tool run. */
+function toolBrief(counts) {
+  const parts = [
+    counts.added ? `${counts.added} new amiibo` : '',
+    counts.promoted ? plural(counts.promoted, 'real id') : '',
+    counts.changes ? plural(counts.changes, 'change') : '',
+  ].filter(Boolean);
+  if (parts.length) return parts.join(', ');
+  if ('added' in counts && 'changes' in counts) return 'Nothing new or to change';
+  return 'changes' in counts ? 'Nothing to change' : 'No new amiibo';
+}
+
+/**
+ * The tools this dashboard runs. `reports: true` tools save a report per run under
+ * <id>/ on the tool-reports branch; `branch` is the pull request branch they open;
+ * `modes: true` = they take a mode (MODES). `sections`: the lists in their report, in
+ * display order, each with a title, a plain explanation (`help`), `fold: true` for lists
+ * that are only for information, and `key` to compare a run with the one before it
+ * (`compare` lists which). `brief(counts)` is the one-line result for run lists;
+ * `explain(report)` gives the headline and what to check. `icon`: toolIcon().
+ */
 const TOOLS = [
   {
-    id: 'snm',
-    name: 'SNM',
-    title: 'SNM · Search New Model',
-    description: 'Finds amiibo we don’t have yet: AmiiboAPI and amiibo life first, Nintendo’s sites when those aren’t enough. Opens a pull request with the new amiibo.',
-    workflow: 'snm.yml',
+    id: 'ebrowse',
+    name: 'eBrowse',
+    title: 'eBrowse Tool (3rd-party source amiibo data)',
+    icon: 'globe',
+    description: 'Reads AmiiboAPI and amiibo life, never Nintendo’s sites. Find new adds amiibo we don’t have yet (and real ids); Refresh existing fills empty fields and pictures, replaces guesses and fixes release dates both sources agree on. Never touches your edits.',
+    workflow: 'ebrowse.yml',
     reports: true,
-    branch: 'snm/update',
-    schedule: 'Runs Tuesdays',
-    options: [{ key: 'nintendo', label: 'Nintendo sites', values: ['auto', 'always', 'never'], help: 'auto = only when the databases aren’t enough' }],
+    modes: true,
+    branch: 'ebrowse/update',
+    schedule: 'Find new runs Tuesdays',
     main: 'added',
-    sections: {
-      added: { title: 'New amiibo', help: 'Not in the catalogue yet. Merging the pull request adds them.', key: (item) => `${item.name}|${item.amiiboSeries}` },
-      promoted: { title: 'Real ids found', help: 'AmiiboAPI now has the real id of an amiibo we added with a temporary one. Merging switches to the real id; the app moves copies and wishlist entries over by itself.' },
-      ambiguous: { title: 'Same name as more than one (not added)', help: 'The name matches several amiibo we have, so the tool can’t tell whether it’s new. If one is really missing, add it in Catalogue.', fold: true },
-      unmatched: { title: 'Not added', help: 'A source lists these, but they weren’t added. Almost all are older amiibo we already have under a slightly different name: nothing to do. Act only on lines that say “add by hand”, or if one is really missing.', fold: true },
-      filled: { title: 'Filled', help: 'Empty fields on amiibo we already have, filled from a source.' },
-      conflicts: { title: 'Sources disagree (not applied)', help: 'The sources gave different values, so nothing was changed.', fold: true },
-      skipped: { title: 'Skipped by you', help: 'You dropped these from an earlier pull request, so they were left out. Allow one again on this tool’s page.', fold: true },
-    },
-    brief: (counts) => (counts.added || counts.promoted
-      ? [counts.added ? `${counts.added} new amiibo` : '', counts.promoted ? `${counts.promoted} real id${counts.promoted === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')
-      : 'No new amiibo'),
-    explain: explainSnm,
+    compare: ['added', 'changes'],
+    sections: TOOL_SECTIONS,
+    brief: toolBrief,
+    explain: explainTool,
   },
   {
-    id: 'db-update',
-    name: 'Update Database',
-    title: 'Update Database',
-    description: 'Improves amiibo we already have from AmiiboAPI and amiibo life: fills empty fields and missing pictures, replaces guesses, fixes release dates both agree on. Never touches your edits.',
-    workflow: 'update-db.yml',
+    id: 'acscan',
+    name: 'AC Scan',
+    title: 'AC Scan Tool',
+    icon: 'scan',
+    description: 'Our own reader of Nintendo’s sites (US and Europe), with pictures cut out of their white background. Find new adds amiibo Nintendo lists that we don’t have (temporary ids); Refresh existing fills empty fields and pictures, replaces guesses and corrects release dates to Nintendo’s own. Never touches your edits.',
+    workflow: 'acscan.yml',
     reports: true,
-    branch: 'db-update/update',
-    schedule: 'Runs when you start it',
-    options: [],
-    main: 'changes',
-    sections: {
-      changes: { title: 'Changes', help: 'What merging changes. Each one fills an empty field or picture, replaces a value a tool guessed, or corrects a release date AmiiboAPI and amiibo life agree on.', key: (item) => `${item.id}|${item.field}|${item.to}` },
-      disagreements: { title: 'A source disagrees (not changed)', help: 'Ours stays as it is. Usually ours is right (sources mix up re-releases and bundles). If the source is right, fix it with Edit; the tools never overwrite your edits.', fold: true },
-      kept: { title: 'Your edits kept', help: 'You set these by hand, so the tool left them alone even though a source says otherwise.', fold: true },
-      notMatched: { title: 'Same name, different amiibo (not used)', help: 'A source has an amiibo with the same name as one of ours, but in another series and with no release date in common, so it was ignored (Monster Hunter’s Rudy isn’t the Animal Crossing card; amiibo life’s Series 4 Timmy isn’t our Series 1 Timmy).', fold: true },
-      skipped: { title: 'Skipped by you', help: 'You dropped these from an earlier pull request, so they were left out. Allow one again on this tool’s page.', fold: true },
-    },
-    brief: (counts) => (counts.changes ? `${counts.changes} change${counts.changes === 1 ? '' : 's'}` : 'Nothing to change'),
-    explain: explainDbUpdate,
+    modes: true,
+    branch: 'acscan/update',
+    schedule: 'Runs only when you start it (Nintendo’s terms don’t allow automated reading)',
+    main: 'added',
+    compare: ['added', 'changes'],
+    sections: TOOL_SECTIONS,
+    brief: toolBrief,
+    explain: explainTool,
   },
   {
     id: 'weekly',
@@ -120,6 +155,46 @@ function h(tag, attrs = {}, ...children) {
     el.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
   return el;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs = {}, ...children) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, String(value));
+  el.append(...children);
+  return el;
+}
+
+/** The app mark's six rays (docs/brand/mark-rays.svg), in the app's ray colours. */
+const RAYS = [[218, 'red'], [180, 'lime'], [142, 'blue'], [-38, 'green'], [0, 'yellow'], [38, 'grey']];
+
+/**
+ * A data tool's icon: the app mark's rays around a picture of what the tool does, instead
+ * of the figure. "globe" = eBrowse (browses the web's amiibo databases), "scan" = AC Scan
+ * (a magnifier: it reads Nintendo's own pages).
+ */
+function toolIcon(kind, size = 28) {
+  const rays = RAYS.map(([angle, color]) => svg('polygon', {
+    class: `ray ray-${color}`,
+    points: '196,-17 292,-42 292,42 196,17',
+    'stroke-width': 20,
+    'stroke-linejoin': 'round',
+    transform: `translate(512 512) rotate(${angle})`,
+  }));
+  const centre = kind === 'globe'
+    ? svg('g', { class: 'glyph', fill: 'none', 'stroke-width': 26, 'stroke-linecap': 'round' },
+        svg('circle', { cx: 512, cy: 512, r: 128 }),
+        svg('ellipse', { cx: 512, cy: 512, rx: 56, ry: 128 }),
+        svg('path', { d: 'M384 512h256M404 448h216M404 576h216' }))
+    : svg('g', { class: 'glyph', fill: 'none', 'stroke-width': 30, 'stroke-linecap': 'round' },
+        svg('circle', { cx: 486, cy: 486, r: 96 }),
+        svg('path', { d: 'M556 556l92 92' }));
+  return svg('svg', { class: 'tool-icon', viewBox: '202 202 620 620', width: size, height: size, 'aria-hidden': 'true' }, ...rays, centre);
+}
+
+/** A tool's title with its icon (data tools only). */
+function toolHeading(tool, tag = 'h2') {
+  return h(tag, { class: tool.icon ? 'tool-heading' : '' }, tool.icon ? toolIcon(tool.icon) : null, tool.title);
 }
 
 function toast(message, isError = false) {
@@ -494,7 +569,7 @@ function runKind(run, report) {
   return 'run';
 }
 
-/** A run's name for lists: tool runs say which kind ("SNM dry run"); others use the workflow name. */
+/** A run's name for lists: tool runs say which kind ("eBrowse Find new dry run"); others use the workflow name. */
 function runLabel(run) {
   const title = run.display_title || '';
   return title.startsWith(run.name) && title.length < 60 ? title : run.name;
@@ -558,10 +633,10 @@ async function showHome() {
     const lastLine = running
       ? `Running now (${runKind(run, null)}, started ${when(run.run_started_at || run.created_at)})`
       : report
-        ? `Last run, ${report.dryRun ? 'dry run' : 'pull request run'} (${when(report.startedAt)}): ${tool.brief(reportCounts(report))}${report.guard?.outcome && report.guard.outcome !== 'success' ? ' · Guard blocked it' : ''}`
+        ? `Last run, ${reportKind(report)} (${when(report.startedAt)}): ${tool.brief(reportCounts(report))}${report.guard?.outcome && report.guard.outcome !== 'success' ? ' · Guard blocked it' : ''}`
         : run ? `Last run ${when(run.created_at)}` : 'Not run yet';
     return h('div', { class: `card tool${tool.planned ? ' planned' : ''}` },
-      h('div', { class: 'row spread' }, h('h2', {}, tool.title), tool.planned ? pill('planned') : runPill(run)),
+      h('div', { class: 'row spread' }, toolHeading(tool), tool.planned ? pill('planned') : runPill(run)),
       h('p', { class: 'small muted' }, tool.description),
       tool.planned ? null : h('p', { class: 'small' }, lastLine, tool.schedule ? ` · ${tool.schedule}` : ''),
       waiting ? h('p', { class: 'small warn' }, `Pull request #${waiting.number} is waiting for review`) : null,
@@ -597,23 +672,68 @@ function runsTable(runs) {
       h('tr', {}, h('td', {}, runLabel(run)), h('td', {}, runPill(run)), h('td', { class: 'small muted' }, when(run.created_at)), h('td', {}, link('Log', run.html_url)))))));
 }
 
-/** Starts a tool's workflow. Report tools ask dry run vs pull request; options as chosen. */
+/** The three modes as radio cards. `value()` is the chosen one. */
+function modePicker(name, initial = 'new') {
+  const inputs = MODES.map((mode) => h('input', { type: 'radio', name, value: mode.value, checked: mode.value === initial }));
+  const node = h('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Mode' }, MODES.map((mode, index) =>
+    h('label', { class: 'mode' }, inputs[index], h('span', {}, mode.label, h('span', { class: 'mode-help' }, mode.help)))));
+  return { node, value: () => inputs.find((input) => input.checked)?.value || initial, inputs };
+}
+
+/** The mode a tool's pull request was made in, from its title ("eBrowse: Full sweep"). */
+function prMode(pr) {
+  return MODES.find((mode) => (pr?.title || '').endsWith(mode.label))?.value || null;
+}
+
+/** "Full sweep dry run": a report's mode and kind. */
+function reportKind(report) {
+  const kind = report.dryRun ? 'dry run' : 'pull request run';
+  return report.options?.mode ? `${modeName(report.options.mode)} ${kind}` : kind;
+}
+
+/**
+ * Starts a tool's workflow. Report tools ask dry run vs pull request (and, with modes, which
+ * mode: the dialog has the picker when none was chosen yet); options as chosen.
+ */
 async function runTool(tool, dryRun, options = {}) {
-  const body = tool.reports
+  const body = [tool.reports
     ? dryRun
       ? 'It reads the sources and saves a report of what it would do. Nothing in the data changes and no pull request is opened.'
       : 'If it finds anything, it opens (or updates) its pull request for you to review. Nothing changes until you merge it.'
-    : 'It runs on GitHub with its usual checks.';
-  const title = tool.reports ? `${tool.name}: ${dryRun ? 'dry run' : 'run and open a pull request'}?` : `Run ${tool.name}?`;
+    : 'It runs on GitHub with its usual checks.'];
+  const picker = tool.modes && !options.mode ? modePicker(`dialog-mode-${tool.id}`) : null;
+  if (picker) body.unshift(picker.node);
+  // A pull request run rebuilds the tool's pull request: say what an open one would lose.
+  const warning = h('div');
+  let open = null;
+  if (tool.modes && !dryRun) {
+    open = (await gh(repoPath(`/pulls?state=open&head=${encodeURIComponent(`${state.repo.split('/')[0]}:${tool.branch}`)}`)).catch(() => []))[0] || null;
+    const update = () => {
+      const mode = picker ? picker.value() : options.mode;
+      const was = prMode(open);
+      const lost = was ? MODE_HOLDS[was].filter((what) => !MODE_HOLDS[mode].includes(what)) : [];
+      warning.replaceChildren(lost.length
+        ? noticeBanner({ title: `Replaces pull request #${open.number} (${modeName(was)}).`, text: `A ${modeName(mode)} run rebuilds it, so its ${joinAnd(lost)} would be dropped. Run a Full sweep to keep both.` })
+        : open ? h('p', { class: 'small muted' }, `Updates pull request #${open.number}.`) : '');
+    };
+    update();
+    for (const input of picker?.inputs || []) input.addEventListener('change', update);
+    body.push(warning);
+  }
+  const mode = () => (picker ? picker.value() : options.mode);
+  const title = tool.reports
+    ? `${tool.name}: ${dryRun ? 'dry run' : 'run and open a pull request'}${tool.modes && options.mode ? ` (${modeName(options.mode)})` : ''}?`
+    : `Run ${tool.name}?`;
   if (!(await confirmDialog(title, body, 'Run'))) return;
-  const inputs = tool.reports ? { dry_run: dryRun ? 'true' : 'false', ...options } : {};
+  // Only the inputs the workflow has (an old report's options, like SNM's "nintendo", would be refused).
+  const inputs = tool.reports ? { dry_run: dryRun ? 'true' : 'false', ...(tool.modes ? { mode: mode() } : options) } : {};
   try {
     // The newest run before this one: run ids only go up, so a higher one is the new run.
     const before = tool.reports ? await gh(repoPath(`/actions/workflows/${tool.workflow}/runs?per_page=1`)).catch(() => null) : null;
     await dispatch(tool.workflow, inputs);
     if (tool.reports) {
       // Its page shows the run as it starts, follows it and shows the result when it's done.
-      state.started = { toolId: tool.id, at: Date.now(), afterId: before?.workflow_runs?.[0]?.id ?? 0, kind: dryRun ? 'dry run' : 'pull request run' };
+      state.started = { toolId: tool.id, at: Date.now(), afterId: before?.workflow_runs?.[0]?.id ?? 0, kind: dryRun ? 'dry run' : 'pull request run', mode: inputs.mode || null };
       toast(`${tool.name} started. This page follows it and shows the result when it’s done.`);
       showTab(`tools/${tool.id}`);
     } else {
@@ -630,7 +750,7 @@ async function showTools(toolId, kind, runId) {
   if (!toolId) {
     view(h('div', { class: 'tool-grid' }, TOOLS.map((tool) =>
       h('div', { class: `card tool${tool.planned ? ' planned' : ''}` },
-        h('div', { class: 'row spread' }, h('h2', {}, tool.title), tool.planned ? pill('planned') : null),
+        h('div', { class: 'row spread' }, toolHeading(tool), tool.planned ? pill('planned') : null),
         h('p', { class: 'small muted' }, tool.description),
         tool.planned ? null : h('button', { type: 'button', onclick: () => (tool.reports ? showTab(`tools/${tool.id}`) : runTool(tool, false)) }, tool.reports ? 'Open' : `Run ${tool.name.toLowerCase()}`)))));
     return;
@@ -638,22 +758,18 @@ async function showTools(toolId, kind, runId) {
   const tool = toolById(toolId);
   if (!tool || !tool.reports) return showTab('tools');
   if (kind === 'run' && runId) return showRun(tool, runId);
-  const selects = {};
-  const optionControls = (tool.options || []).map((option) => {
-    selects[option.key] = h('select', {}, option.values.map((value) => h('option', { value }, value)));
-    return h('label', {}, `${option.label} (${option.help})`, selects[option.key]);
-  });
-  const chosen = () => Object.fromEntries(Object.entries(selects).map(([key, select]) => [key, select.value]));
+  const picker = tool.modes ? modePicker(`mode-${tool.id}`) : null;
+  const chosen = () => (picker ? { mode: picker.value() } : {});
   const live = h('div', {}, h('p', { class: 'muted' }, 'Loading…'));
   view(
     h('div', { class: 'card stack' },
-      h('div', { class: 'row spread' }, h('h2', {}, tool.title), h('button', { type: 'button', class: 'ghost', onclick: () => showTab('tools') }, 'All tools')),
-      h('p', { class: 'small muted' }, tool.description),
-      optionControls.length ? h('div', { class: 'fields' }, optionControls) : null,
+      h('div', { class: 'row spread' }, toolHeading(tool), h('button', { type: 'button', class: 'ghost', onclick: () => showTab('tools') }, 'All tools')),
+      h('p', { class: 'small muted' }, tool.description, tool.schedule ? ` ${tool.schedule}.` : ''),
+      picker ? picker.node : null,
       h('div', { class: 'row' },
         h('button', { type: 'button', onclick: () => runTool(tool, true, chosen()) }, 'Dry run'),
         h('button', { type: 'button', class: 'ghost', onclick: () => runTool(tool, false, chosen()) }, 'Run and open PR')),
-      h('p', { class: 'small muted' }, 'Dry run: shows what it would do; nothing changes. Run and open PR: the same search, then a pull request you look over and merge in Review.')),
+      h('p', { class: 'small muted' }, 'Dry run: shows what it would do; nothing changes. Run and open PR: the same run, then a pull request you look over and merge in Review.')),
     live,
   );
   await refreshToolLive(tool, live, currentHash);
@@ -679,14 +795,14 @@ async function refreshToolLive(tool, live, hash) {
   const rows = mergeRuns(list, runs.workflow_runs);
   const started = state.started?.toolId === tool.id && Date.now() - state.started.at < 120000 ? state.started : null;
   if (started && rows.some((row) => row.run && row.run.id > started.afterId)) state.started = null;
-  else if (started) rows.unshift({ id: 'starting', startedAt: new Date(started.at).toISOString(), kind: started.kind, active: true, starting: true });
+  else if (started) rows.unshift({ id: 'starting', startedAt: new Date(started.at).toISOString(), kind: started.kind, mode: started.mode, active: true, starting: true });
 
   // Say so when a run this page was following has finished.
   const watched = state.watching?.toolId === tool.id ? state.watching.ids : new Set();
   for (const row of rows) {
     if (!watched.has(row.id) || row.active) continue;
     const failed = row.run && row.run.conclusion !== 'success';
-    toast(`${tool.name} ${row.kind} finished: ${row.report ? tool.brief(row.report.counts || {}) : failed ? 'it failed, see the log' : 'done'}.`, failed);
+    toast(`${tool.name} ${row.mode ? `${modeName(row.mode)} ` : ''}${row.kind} finished: ${row.report ? tool.brief(row.report.counts || {}) : failed ? 'it failed, see the log' : 'done'}.`, failed);
   }
   state.watching = { toolId: tool.id, ids: new Set(rows.filter((row) => row.active).map((row) => row.id)) };
 
@@ -732,13 +848,14 @@ async function refreshToolLive(tool, live, hash) {
 function mergeRuns(index, runs) {
   const rows = new Map();
   for (const entry of index) {
-    rows.set(String(entry.runId), { id: String(entry.runId), startedAt: entry.startedAt, report: entry, kind: entry.dryRun ? 'dry run' : 'pull request run', active: false });
+    rows.set(String(entry.runId), { id: String(entry.runId), startedAt: entry.startedAt, report: entry, kind: entry.dryRun ? 'dry run' : 'pull request run', mode: entry.mode || null, active: false });
   }
   for (const run of runs) {
     const id = String(run.id);
     const row = rows.get(id) || { id, startedAt: run.run_started_at || run.created_at, report: null };
     row.run = run;
     row.kind = row.report ? row.kind : runKind(run, null);
+    row.mode ??= MODES.find((mode) => (run.display_title || '').includes(mode.label))?.value || null;
     row.active = run.status !== 'completed';
     rows.set(id, row);
   }
@@ -779,7 +896,7 @@ function runList(tool, rows) {
     h('tbody', {}, rows.map((row) =>
       h('tr', { class: row.report ? 'clickable' : '', onclick: row.report ? () => showTab(`tools/${tool.id}/run/${row.id}`) : null },
         h('td', { class: 'small' }, when(row.startedAt)),
-        h('td', {}, row.kind === 'dry run' ? pill('dry run') : row.kind === 'pull request run' ? pill('PR', 'ok') : pill(row.kind)),
+        h('td', {}, row.kind === 'dry run' ? pill('dry run') : row.kind === 'pull request run' ? pill('PR', 'ok') : pill(row.kind), row.mode ? h('div', { class: 'small muted' }, modeName(row.mode)) : null),
         h('td', {}, result(row)),
         h('td', {}, row.report ? guardPill(row.report.guard) : ''),
         h('td', {}, row.run ? rowLink('Log', row.run.html_url) : row.report?.runUrl ? rowLink('Log', row.report.runUrl) : ''))))));
@@ -823,10 +940,10 @@ async function reviewCard(pr) {
 
   card.append(
     h('div', { class: 'row spread' },
-      h('h2', {}, `#${pr.number} ${pr.title}`),
+      h('h2', { class: tool?.icon ? 'tool-heading' : '' }, tool?.icon ? toolIcon(tool.icon) : null, `#${pr.number} ${pr.title}`),
       link('Open on GitHub', pr.html_url)),
     h('div', { class: 'row small muted' },
-      `${tool ? `Opened by ${tool.name}` : 'Your change'} · updated ${when(pr.updated_at)}`,
+      `${tool ? `Opened by ${tool.name}${prMode(pr) ? ` (${modeName(prMode(pr))})` : ''}` : 'Your change'} · updated ${when(pr.updated_at)}`,
       ...pr.labels.map((label) => pill(label.name)),
       ...checkPills),
     h('div', { class: `banner is-${status.kind}` }, h('strong', {}, status.title), ' ', status.text),
@@ -882,7 +999,7 @@ async function reviewCard(pr) {
         dropInfo,
         h('div', { class: 'row' },
           dropButton,
-          remember ? h('label', { class: 'check' }, remember, `Don’t let ${tool.name} propose dropped ones again`) : null)));
+          remember ? h('label', { class: 'check' }, remember, 'Don’t let eBrowse or AC Scan propose dropped ones again') : null)));
     update();
   } else if (data?.error) {
     card.append(h('p', { class: 'warn' }, `Couldn’t compare the changes: ${data.error.message}`));
@@ -903,7 +1020,7 @@ async function reviewCard(pr) {
     }
   }
   if (tool?.reports && report) {
-    const omit = data && !data.error ? [tool.main, 'promoted', 'filled'] : [];
+    const omit = data && !data.error ? ['added', 'promoted', 'changes', 'filled'] : [];
     card.append(h('h3', {}, 'More from the run'), reportSections(tool, report, pr.head.ref, { omit }));
   }
   if (files.some((file) => file.filename === 'data/catalogue.json')) {
@@ -1084,6 +1201,10 @@ async function mergePr(pr, files, toolGuardOutcome) {
     toast(`Merged #${pr.number}. Publish is running.`);
     showTab('review');
   } catch (error) {
+    // Both tools changed the same amiibo and the other pull request was merged first.
+    if (error.status === 405 || /conflict|not mergeable/i.test(error.message)) {
+      return toast(`Couldn’t merge #${pr.number}: it conflicts with main (another pull request changed the same lines). ${tool?.reports ? `Run ${tool.name} again to rebuild it from main.` : 'Close it and make the change again.'}`, true);
+    }
     toast(`Couldn’t merge: ${error.message}`, true);
   }
 }
@@ -1106,6 +1227,7 @@ const FIELD_ORDER = ['name', 'character', 'amiiboSeries', 'gameSeries', 'type', 
 const HIDDEN_FIELDS = new Set(['id', 'head', 'tail', 'aliases', 'release']);
 const SKIPPED = 'meta/skipped.json';
 const EDITS = 'meta/edits.json';
+const RENAMES = 'meta/renames.json';
 /** Fields you can set on a pull request before merging (pictures are the tools' job). */
 const PR_EDITABLE = ['name', 'character', 'amiiboSeries', 'gameSeries', 'type', 'release.na', 'release.eu', 'release.jp', 'release.au'];
 const ANNOUNCEMENTS = 'meta/announcements.json';
@@ -1114,6 +1236,7 @@ const ABOUT = {
   [ANNOUNCEMENTS]: 'Official announcements shown in the app’s News tab, written in Remote Admin. The News workflow folds the active ones into data/news.json.',
   [SKIPPED]: 'What you dropped in Remote Admin. The tools don’t propose these again. To undo one, use Allow again on the tool’s page in Remote Admin.',
   [EDITS]: 'Values you set in Remote Admin on a tool’s pull request before merging. The tools apply them each time they rebuild it. Forget them on the tool’s page in Remote Admin.',
+  [RENAMES]: 'Your renames from Remote Admin (Catalogue > Values). eBrowse and AC Scan apply them to everything they read, so an old spelling never comes back. Changed together with the catalogue, in the same pull request.',
 };
 
 const fieldGet = (entry, path) => (path.startsWith('release.') ? entry.release?.[path.slice(8)] : entry[path]) ?? null;
@@ -1234,7 +1357,7 @@ function reportInfo(report) {
   };
 }
 
-/** SNM's note for one field of a new amiibo ("guessed", "series' launch date"…). */
+/** A tool's note for one field of a new amiibo ("guessed", "series' launch date"…). */
 function guessNote(guessed, path) {
   const find = (pattern) => guessed.find((text) => pattern.test(text));
   if (path === 'amiiboSeries') return find(/amiibo series/);
@@ -1460,10 +1583,10 @@ function droppedCount(dropped) {
 }
 
 /**
- * The name and amiibo series SNM itself gives a new amiibo, which your values may have
+ * The name and amiibo series a tool itself gives a new amiibo, which your values may have
  * changed since: what the skip list and your values match it by.
  */
-function snmIdentity(entry, edits) {
+function toolIdentity(entry, edits) {
   const norm = (text) => String(text || '').trim().toLowerCase();
   const groups = new Map();
   for (const item of Array.isArray(edits) ? edits : []) {
@@ -1483,7 +1606,7 @@ function snmIdentity(entry, edits) {
 function skipEntries({ item, rows }, edits = []) {
   const stamp = { at: new Date().toISOString(), by: state.user.login };
   if (item.kind === 'added') {
-    const { name, amiiboSeries } = snmIdentity(item.entry, edits);
+    const { name, amiiboSeries } = toolIdentity(item.entry, edits);
     return [{ name, amiiboSeries, ...stamp }];
   }
   if (item.kind === 'promoted') return [{ name: item.entry.name, from: item.from, to: item.id, ...stamp }];
@@ -1715,8 +1838,8 @@ async function editInPr({ pr, tool, data, item, fields, card }) {
     try {
       await writeMetaList(EDITS, (list) => {
         const current = Array.isArray(list[tool.id]) ? list[tool.id] : [];
-        // A new amiibo by the name and series SNM gives it; an existing one by id.
-        const target = item.kind === 'added' ? { match: snmIdentity(entry, current) } : { id: item.id };
+        // A new amiibo by the name and series the tool gives it; an existing one by id.
+        const target = item.kind === 'added' ? { match: toolIdentity(entry, current) } : { id: item.id };
         const same = (other) => (target.match ? JSON.stringify(other.match) === JSON.stringify(target.match) : other.id === target.id);
         const name = changes.find(([path]) => path === 'name')?.[1] ?? entry.name;
         const stamp = { at: new Date().toISOString(), by: state.user.login };
@@ -1773,7 +1896,7 @@ function skippedCard(tool, list) {
   };
   return h('div', { class: 'card stack' },
     details(`Skipped by you (${list.length})`,
-      h('p', { class: 'small muted' }, `You dropped these from ${tool.name}’s pull requests, so it leaves them out. Allow one again and the next run can propose it.`),
+      h('p', { class: 'small muted' }, `You dropped these from ${tool.name}’s pull requests, so neither eBrowse nor AC Scan proposes them again. Allow one again and the next run can propose it.`),
       h('ul', { class: 'list' }, list.map((item) =>
         h('li', { class: 'row spread' },
           h('div', {}, h('div', {}, describe(item)), h('div', { class: 'small muted' }, `Dropped ${when(item.at)}${item.by ? ` by ${item.by}` : ''}`)),
@@ -1900,7 +2023,7 @@ async function showRun(tool, runId) {
   view(
     h('div', { class: 'card stack' },
       h('div', { class: 'row spread' },
-        h('h2', {}, `${tool.name} · ${report.dryRun ? 'dry run' : 'pull request run'}`),
+        h('h2', { class: tool.icon ? 'tool-heading' : '' }, tool.icon ? toolIcon(tool.icon) : null, `${tool.name} · ${reportKind(report)}`),
         h('div', { class: 'row' },
           h('button', { type: 'button', class: 'ghost', onclick: () => showTab(`tools/${tool.id}`) }, `All ${tool.name} runs`),
           report.runUrl ? link('Log on GitHub', report.runUrl) : null)),
@@ -1927,7 +2050,7 @@ async function findRunPr(tool, report) {
     || null;
 }
 
-// What each kind of guess in an SNM report is about, most important first.
+// What each kind of guess in a Find new report is about, most important first.
 const GUESS_KINDS = [
   [/is new to the catalogue/, 'new amiibo series'],
   [/^amiibo series taken from/, 'amiibo series'],
@@ -1946,8 +2069,8 @@ function wholeNotes(guessed) {
   return (guessed || []).filter((text) => /before our newest amiibo|placeholder icon/.test(text));
 }
 
-/** SNM: new amiibo, real ids, and what a person should look at. */
-function explainSnm(report) {
+/** Find new: new amiibo, real ids, and what a person should look at. */
+function explainNew(report) {
   const sections = report.sections || {};
   const added = sections.added || [];
   const promoted = sections.promoted || [];
@@ -1978,12 +2101,12 @@ function explainSnm(report) {
   }
   if (characters) info.push(`Characters were taken from the names (${characters === added.length ? 'all' : characters}); fine for most, fix any odd one in Catalogue.`);
   const placeholder = added.filter((item) => item.image === 'placeholder').length;
-  if (placeholder) check.push(`${plural(placeholder, 'has', 'have')} no picture yet: the app shows our icon until Update Database finds one.`);
+  if (placeholder) check.push(`${plural(placeholder, 'has', 'have')} no picture yet: the app shows our icon until a Refresh existing run finds one.`);
   const byHand = (sections.unmatched || []).filter((item) => /add by hand/.test(item.reason || '')).length;
   if (byHand) check.push(`${plural(byHand, 'amiibo looks', 'amiibo look')} new, but no source gave a series, so ${byHand === 1 ? 'it wasn’t' : 'they weren’t'} added. Add ${byHand === 1 ? 'it' : 'them'} in Catalogue if real (see “Not added”).`);
   if (sections.ambiguous?.length) check.push(`${plural(sections.ambiguous.length, 'name matches', 'names match')} more than one amiibo we have, so the tool couldn’t tell if ${sections.ambiguous.length === 1 ? 'it’s' : 'they’re'} new (see “Same name as more than one”).`);
 
-  if (sections.skipped?.length) info.push(`${plural(sections.skipped.length, 'item')} you dropped before left out (see “Skipped by you”).`);
+  if (sections.pending?.length) info.push(`${plural(sections.pending.length, 'amiibo', 'amiibo')} already in the other tool’s open pull request, so not added twice (see “Already in the other tool’s pull request”).`);
   if (sections.unmatched?.length) info.push(`${plural(sections.unmatched.length, 'listing')} from the sources weren’t added; almost all are amiibo we already have (see “Not added”).`);
   return { found: found.length > 0, headline: found.length ? `Found ${joinAnd(found)}.` : 'No new amiibo found.', check, info };
 }
@@ -1993,11 +2116,12 @@ const WHY_TEXT = {
   'replaces a guess': 'replace a value a tool guessed',
   'had no picture': 'add a missing picture',
   'AmiiboAPI and amiibo life agree': 'correct a release date both sources agree on',
+  'Nintendo’s own date': 'use Nintendo’s own release date for its region',
   'your value': 'set to your value',
 };
 
-/** Update Database: how many fields on how many amiibo, and why. */
-function explainDbUpdate(report) {
+/** Refresh existing: how many fields on how many amiibo, and why. */
+function explainRefresh(report) {
   const sections = report.sections || {};
   const changes = sections.changes || [];
   const amiibo = new Set(changes.map((change) => change.id)).size;
@@ -2011,16 +2135,39 @@ function explainDbUpdate(report) {
   else if (why.length) info.push(`${joinAnd(why)}.`);
   if (sections.disagreements?.length) info.push(`${plural(sections.disagreements.length, 'value')} where a source disagrees with ours: left as they are (see “A source disagrees”).`);
   if (sections.kept?.length) info.push(`${plural(sections.kept.length, 'edit')} you made by hand kept.`);
-  if (sections.skipped?.length) info.push(`${plural(sections.skipped.length, 'change')} you dropped before left out (see “Skipped by you”).`);
   if (sections.notMatched?.length) info.push(`${plural(sections.notMatched.length, 'same-name amiibo', 'same-name amiibo')} from another series ignored.`);
 
   const check = [];
   const corrected = changes.filter((change) => change.why === 'AmiiboAPI and amiibo life agree').length;
   if (corrected) check.push(`${plural(corrected, 'release date')} that we already had ${corrected === 1 ? 'is' : 'are'} corrected because both sources agree. Worth a quick look in Changes.`);
+  const official = changes.filter((change) => change.why === 'Nintendo’s own date').length;
+  if (official) check.push(`${plural(official, 'release date')} that we already had ${official === 1 ? 'is' : 'are'} changed to Nintendo’s own date for that region. Check ${official === 1 ? 'it isn’t' : 'they aren’t'} a re-release date (open the page link), and untick any that are.`);
   return {
     found: changes.length > 0,
     headline: changes.length ? `${plural(changes.length, 'change')} to ${plural(amiibo, 'amiibo', 'amiibo')}: ${joinAnd(what)}.` : 'Nothing to change.',
     check,
+    info,
+  };
+}
+
+/**
+ * A data tool run: the Find new part, the Refresh part, or both (the report has the lists of
+ * the parts it ran; old SNM and Update Database reports have one each).
+ */
+function explainTool(report) {
+  const sections = report.sections || {};
+  const parts = [
+    'added' in sections || 'promoted' in sections ? explainNew(report) : null,
+    'changes' in sections ? explainRefresh(report) : null,
+  ].filter(Boolean);
+  if (!parts.length) return explainNew(report);
+  const found = parts.filter((part) => part.found);
+  const info = parts.flatMap((part) => part.info);
+  if (sections.skipped?.length) info.push(`${plural(sections.skipped.length, 'item')} you dropped before left out (see “Skipped by you”).`);
+  return {
+    found: found.length > 0,
+    headline: (found.length ? found : parts).map((part) => part.headline).join(' '),
+    check: parts.flatMap((part) => part.check),
     info,
   };
 }
@@ -2050,7 +2197,7 @@ function runSummary(tool, report, ctx = {}) {
   const runFailed = ctx.run?.status === 'completed' && ctx.run.conclusion !== 'success';
   const box = h('div', { class: 'summary stack' },
     h('div', { class: 'row small' },
-      ctx.review ? null : pill(report.dryRun ? 'Dry run' : 'Pull request run', report.dryRun ? '' : 'ok'),
+      ctx.review ? null : pill(`${report.options?.mode ? `${modeName(report.options.mode)} · ` : ''}${report.dryRun ? 'Dry run' : 'Pull request run'}`, report.dryRun ? '' : 'ok'),
       guardPill(guard),
       errors.length ? pill(plural(errors.length, 'error'), 'warn') : pill('no errors', 'ok'),
       h('span', { class: 'muted' }, `${ctx.review ? 'Run ' : ''}${when(report.startedAt)}${duration(report) ? ` · took ${duration(report)}` : ''}`)),
@@ -2133,22 +2280,30 @@ function sourcesLine(report) {
     `Read: ${parts.join(' · ')}. ${failed.length ? `Some pages from ${joinAnd(failed.map(([name]) => name))} couldn’t be read, so the results may be incomplete.` : 'Nothing failed.'}`);
 }
 
-/** How this run's main list differs from the run before it. */
+/** How this run's main lists differ from the run before it (only lists both runs have). */
 function compareLine(tool, report, previous) {
-  const meta = tool.sections?.[tool.main];
-  if (!meta?.key) return null;
-  const now = report.sections?.[tool.main] || [];
-  const before = previous.sections?.[tool.main] || [];
-  const beforeKeys = new Set(before.map(meta.key));
-  const nowKeys = new Set(now.map(meta.key));
-  const fresh = now.filter((item) => !beforeKeys.has(meta.key(item)));
-  const gone = before.filter((item) => !nowKeys.has(meta.key(item)));
   const since = `the previous run (${when(previous.startedAt)})`;
-  if (!fresh.length && !gone.length) return now.length ? `Same ${meta.title.toLowerCase()} as ${since}.` : null;
-  const parts = [];
-  if (fresh.length) parts.push(`${fresh.length} not in ${since}: ${someNames(fresh.map((item) => item.name))}`);
-  if (gone.length) parts.push(`${gone.length} from ${fresh.length ? 'it' : since} ${gone.length === 1 ? 'is' : 'are'} gone (merged since, or a source changed)`);
-  return `Compared with before: ${parts.join('; ')}.`;
+  const lines = [];
+  for (const key of tool.compare || [tool.main]) {
+    const meta = tool.sections?.[key];
+    if (!meta?.key || !(key in (report.sections || {})) || !(key in (previous.sections || {}))) continue;
+    const now = report.sections[key];
+    const before = previous.sections[key];
+    const beforeKeys = new Set(before.map(meta.key));
+    const nowKeys = new Set(now.map(meta.key));
+    const fresh = now.filter((item) => !beforeKeys.has(meta.key(item)));
+    const gone = before.filter((item) => !nowKeys.has(meta.key(item)));
+    const what = meta.title.toLowerCase();
+    if (!fresh.length && !gone.length) {
+      if (now.length) lines.push(`Same ${what} as ${since}.`);
+      continue;
+    }
+    const parts = [];
+    if (fresh.length) parts.push(`${fresh.length} not in ${since}: ${someNames(fresh.map((item) => item.name))}`);
+    if (gone.length) parts.push(`${gone.length} from ${fresh.length ? 'it' : since} ${gone.length === 1 ? 'is' : 'are'} gone (merged since, or a source changed)`);
+    lines.push(`${meta.title}, compared with before: ${parts.join('; ')}.`);
+  }
+  return lines.length ? lines.join(' ') : null;
 }
 
 // ─── Report lists ───────────────────────────────────────────────────
@@ -2193,7 +2348,7 @@ function details(summary, ...children) {
   return h('details', {}, h('summary', {}, summary), ...children);
 }
 
-/** Readable reasons for SNM's "Not added" lines; anything else is shown as written. */
+/** Readable reasons for Find new's "Not added" lines; anything else is shown as written. */
 function reasonText(reason) {
   const older = reason.match(/^not in the catalogue under this name \(released before (\d{4}-\d\d-\d\d)\)/);
   if (older) return `Older than our newest amiibo (${appDate(older[1])}), so not treated as new. Probably one we have under another name.`;
@@ -2421,15 +2576,17 @@ async function exportRuns(tool, index) {
 
 // ─── Catalogue (view, edit, promote) ───────────────────────────────
 
-async function showCatalogue(id) {
+async function showCatalogue(id, ...rest) {
   loading('Loading the catalogue…');
   const catalogue = await loadCatalogue();
+  if (id === 'values') return rest[1] !== undefined ? showValue(rest[0], rest[1]) : showValues(rest[0]);
+  if (id === 'move') return showValue(rest[0], null);
   if (id === 'new') return showNewEntry();
   if (id) return showEntry(decodeURIComponent(id));
   const search = h('input', { type: 'search', placeholder: 'Search name, id, series…', autocomplete: 'off' });
   const filter = h('select', {},
     h('option', { value: '' }, 'All'),
-    h('option', { value: 'snm' }, 'Added by SNM'),
+    h('option', { value: 'snm' }, 'Added by a data tool'),
     h('option', { value: 'temp' }, 'Temporary ids'),
     h('option', { value: 'missing' }, 'Missing dates'));
   const body = h('tbody');
@@ -2460,6 +2617,7 @@ async function showCatalogue(id) {
       h('div', { class: 'row spread' }, count,
         h('div', { class: 'row' },
           h('button', { type: 'button', onclick: () => showTab('catalogue/new', 'new') }, 'Add amiibo'),
+          h('button', { type: 'button', class: 'ghost', onclick: () => showTab('catalogue/values') }, 'Values (series, type…)'),
           h('button', { type: 'button', class: 'ghost', onclick: async () => { state.catalogue = null; showTab('catalogue'); } }, 'Reload')))),
     h('div', { class: 'card table-wrap' }, h('table', {}, h('tbody', {}, body))),
   );
@@ -2473,8 +2631,10 @@ function showEntry(id) {
   if (!entry) throw new Error(`No amiibo with id ${id}.`);
   const prov = state.provenance[entry.id] || {};
   const inputs = {};
+  // Existing values as suggestions, so a typo doesn't start a near-duplicate.
+  const lists = VALUE_FIELDS.map(([key]) => h('datalist', { id: `entry-${key}` }, valueCounts(catalogue, key).map((item) => h('option', { value: item.value }))));
   const field = (key, label, value) => {
-    const input = h('input', { value: value ?? '', autocomplete: 'off', spellcheck: 'false' });
+    const input = h('input', { value: value ?? '', autocomplete: 'off', spellcheck: 'false', ...(VALUE_FIELDS.some(([name]) => name === key) ? { list: `entry-${key}` } : {}) });
     inputs[key] = input;
     const source = prov[key];
     return h('label', {}, label, input,
@@ -2488,6 +2648,7 @@ function showEntry(id) {
             h('div', { class: 'small muted' }, `source: ${entry.source}${entry.aliases?.length ? ` · was ${entry.aliases.join(', ')}` : ''}`))),
         h('button', { type: 'button', class: 'ghost', onclick: () => showTab('catalogue') }, 'Back')),
       h('h3', {}, 'Details'),
+      ...lists,
       h('div', { class: 'fields' },
         field('name', 'Name', entry.name),
         field('character', 'Character', entry.character),
@@ -2504,7 +2665,7 @@ function showEntry(id) {
   );
 }
 
-/** Form for an amiibo SNM couldn't add (no series on the page, not on Nintendo's sites…). */
+/** Form for an amiibo the tools couldn't add (no series on the page, not on any source…). */
 function showNewEntry() {
   const catalogue = state.catalogue;
   const list = (id, values) => h('datalist', { id }, [...new Set(values)].sort().map((value) => h('option', { value })));
@@ -2513,20 +2674,23 @@ function showNewEntry() {
     inputs[key] = h('input', { autocomplete: 'off', spellcheck: 'false', ...attrs });
     return h('label', {}, label, inputs[key]);
   };
-  const type = h('select', {}, ...['Figure', 'Card', 'Band', 'Yarn', 'Block'].map((value) => h('option', { value }, value)));
+  // The catalogue's own types (yours after any rename), Figure first.
+  const types = [LOCKED_TYPE, ...valueCounts(catalogue, 'type').map((item) => item.value).filter((value) => value !== LOCKED_TYPE)];
+  const type = h('select', {}, ...types.map((value) => h('option', { value }, value)));
   view(
     h('div', { class: 'card' },
       h('div', { class: 'row spread' }, h('h2', {}, 'Add amiibo'), h('button', { type: 'button', class: 'ghost', onclick: () => showTab('catalogue') }, 'Back')),
       h('p', { class: 'small muted' }, 'It gets a temporary id (ob-year-number) until its real NFC id is known. Opened as a pull request.'),
       list('series-list', catalogue.amiibo.map((entry) => entry.amiiboSeries)),
       list('game-list', catalogue.amiibo.map((entry) => entry.gameSeries)),
+      list('character-list', catalogue.amiibo.map((entry) => entry.character)),
       h('div', { class: 'fields' },
         field('name', 'Name'),
-        field('character', 'Character'),
+        field('character', 'Character', { list: 'character-list' }),
         field('amiiboSeries', 'amiibo series', { list: 'series-list' }),
         field('gameSeries', 'Game series', { list: 'game-list' }),
         h('label', {}, 'Type', type),
-        field('imageFallback', 'Image URL (optional, https; otherwise the placeholder until Update Database finds one)'),
+        field('imageFallback', 'Image URL (optional, https; otherwise the placeholder until a Refresh existing run finds one)'),
         ...REGIONS.map((r) => field(`release.${r}`, `Release ${r.toUpperCase()} (YYYY-MM-DD)`))),
       h('button', { type: 'button', onclick: () => addEntry(inputs, type.value) }, 'Propose this amiibo')),
   );
@@ -2568,7 +2732,7 @@ async function addEntry(inputs, type) {
     const pr = await proposeChange({
       branch: `admin/add-${id}-${stamp()}`,
       title: `Add ${name}`,
-      body: `Added in the dashboard by @${state.user.login} as \`${id}\`. It shows the placeholder picture until Update Database downloads ${value('imageFallback') ? 'the image URL given' : 'one from AmiiboAPI or amiibo life'}.`,
+      body: `Added in the dashboard by @${state.user.login} as \`${id}\`. It shows the placeholder picture until a Refresh existing run (eBrowse or AC Scan) downloads ${value('imageFallback') ? 'the image URL given' : 'one'}.`,
       files: [
         { path: 'data/catalogue.json', text: catalogueText(catalogue) },
         await manualProvenanceFile(id, ['name', 'character', 'gameSeries', 'amiiboSeries', 'type', ...REGIONS.filter((r) => release[r]).map((r) => `release.${r}`)]),
@@ -2709,6 +2873,307 @@ async function removeEntry(entry) {
       body: `Removal proposed in the dashboard by @${state.user.login}.`,
       files,
       labels: ['allow-removals'],
+    });
+    toast(`Opened #${pr.number}. Merge it in Review.`);
+    showTab('review');
+  } catch (error) {
+    toast(`Couldn’t open the pull request: ${error.message}`, true);
+  }
+}
+
+// ─── Catalogue values: rename, merge, remove, move (whole database) ─────────────────
+
+/** The fields whose values can be edited across the whole catalogue (meta/renames.json fields). */
+const VALUE_FIELDS = [
+  ['amiiboSeries', 'amiibo series'],
+  ['gameSeries', 'Game series'],
+  ['character', 'Character'],
+  ['type', 'Type'],
+];
+const valueFieldLabel = (field) => VALUE_FIELDS.find(([key]) => key === field)?.[1] || field;
+/** The type the app's default filter and completion count are built on. */
+const LOCKED_TYPE = 'Figure';
+
+/** Like the tools' matching: case, accents, punctuation, a leading "The" and "series" ignored. */
+function valueKey(text) {
+  return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '').replace(/ series$/, '');
+}
+
+/** Each value of a field with how many amiibo use it, most used first. */
+function valueCounts(catalogue, field) {
+  const counts = new Map();
+  for (const entry of catalogue.amiibo) counts.set(entry[field], (counts.get(entry[field]) || 0) + 1);
+  return [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
+
+/** Other spellings of a value: in the same field, and for series the other series field. */
+function otherSpellings(catalogue, field, value) {
+  const key = valueKey(value);
+  const fields = field === 'amiiboSeries' ? ['amiiboSeries', 'gameSeries'] : field === 'gameSeries' ? ['gameSeries', 'amiiboSeries'] : [field];
+  return fields.flatMap((other) => valueCounts(catalogue, other)
+    .filter((item) => item.value !== value && valueKey(item.value) === key)
+    .map((item) => ({ ...item, field: other })));
+}
+
+/** The values page: one field at a time, every value with its count and any other spelling. */
+function showValues(field = 'amiiboSeries') {
+  const catalogue = state.catalogue;
+  if (!VALUE_FIELDS.some(([key]) => key === field)) field = 'amiiboSeries';
+  const counts = valueCounts(catalogue, field);
+  const search = h('input', { type: 'search', placeholder: `Search ${valueFieldLabel(field).toLowerCase()} values…`, autocomplete: 'off' });
+  const order = h('select', {}, h('option', { value: 'count' }, 'Most used first'), h('option', { value: 'name' }, 'A–Z'), h('option', { value: 'similar' }, 'Spelled two ways'));
+  const body = h('tbody');
+  const shown = h('span', { class: 'small muted' });
+  const render = () => {
+    const q = search.value.trim().toLowerCase();
+    let rows = counts.map((item) => ({ ...item, others: otherSpellings(catalogue, field, item.value) }));
+    if (q) rows = rows.filter((item) => item.value.toLowerCase().includes(q));
+    if (order.value === 'name') rows.sort((a, b) => a.value.localeCompare(b.value));
+    if (order.value === 'similar') rows = rows.filter((item) => item.others.length);
+    shown.textContent = `${rows.length} of ${counts.length} values`;
+    body.replaceChildren(...rows.slice(0, 300).map((item) =>
+      h('tr', { class: 'clickable', onclick: () => showTab(`catalogue/values/${field}/${encodeURIComponent(item.value)}`) },
+        h('td', {}, h('strong', {}, item.value), field === 'type' && item.value === LOCKED_TYPE ? h('div', { class: 'small muted' }, 'Can’t be renamed (the app is built on it)') : null),
+        h('td', {}, plural(item.count, 'amiibo', 'amiibo')),
+        h('td', { class: 'small' }, item.others.map((other) =>
+          h('div', { class: 'warn' }, `Also spelled “${other.value}”${other.field !== field ? ` in ${valueFieldLabel(other.field).toLowerCase()}` : ''} (${other.count})`))))));
+  };
+  search.addEventListener('input', render);
+  order.addEventListener('change', render);
+  view(
+    h('div', { class: 'card stack' },
+      h('div', { class: 'row spread' }, h('h2', {}, 'Values'), h('button', { type: 'button', class: 'ghost', onclick: () => showTab('catalogue') }, 'Back')),
+      h('p', { class: 'small muted' }, 'Every value a field has, with how many amiibo use it. Open one to rename it, merge it into another, remove it (its amiibo move to another value) or move some of its amiibo. Each change is one pull request.'),
+      h('div', { class: 'row' }, VALUE_FIELDS.map(([key, label]) =>
+        h('button', { type: 'button', class: key === field ? '' : 'ghost', onclick: () => showTab(`catalogue/values/${key}`) }, label))),
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, search), h('div', {}, order),
+        h('button', { type: 'button', class: 'ghost', onclick: () => showTab(`catalogue/move/${field}`) }, 'New value…')),
+      shown),
+    h('div', { class: 'card table-wrap' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, valueFieldLabel(field)), h('th', {}, 'Used by'), h('th', {}, 'Note'))),
+      body)),
+  );
+  render();
+}
+
+/**
+ * One value's page (`value`), or a new value (`value` null: pick amiibo from the whole
+ * catalogue). Tick the amiibo to change, give the new value, propose. All of a value's
+ * amiibo = a rename (or a merge into an existing value), saved as a rule for the tools.
+ */
+function showValue(field, value) {
+  const catalogue = state.catalogue;
+  if (!VALUE_FIELDS.some(([key]) => key === field)) return showTab('catalogue/values');
+  const isNew = value === null;
+  const members = isNew ? [] : catalogue.amiibo.filter((entry) => entry[field] === value);
+  if (!isNew && !members.length) {
+    view(h('div', { class: 'card stack' }, h('p', {}, `No amiibo has ${valueFieldLabel(field).toLowerCase()} “${value}” (any more).`),
+      h('button', { type: 'button', class: 'ghost', onclick: () => showTab(`catalogue/values/${field}`) }, 'Back to values')));
+    return;
+  }
+  const locked = field === 'type' && value === LOCKED_TYPE;
+  const counts = valueCounts(catalogue, field);
+  const suggestions = [...new Set([...counts.map((item) => item.value), ...(field === 'amiiboSeries' ? valueCounts(catalogue, 'gameSeries') : field === 'gameSeries' ? valueCounts(catalogue, 'amiiboSeries') : []).map((item) => item.value)])];
+  const listId = `values-${field}`;
+  const target = h('input', { list: listId, autocomplete: 'off', spellcheck: 'false', placeholder: isNew ? 'The new value' : 'New name, or an existing value to merge into' });
+  const ticked = new Map();
+  const describe = h('div', { class: 'stack' });
+  const rule = h('input', { type: 'checkbox', checked: true, disabled: true });
+  const ruleRow = h('label', { class: 'check' }, rule, 'The tools use the new name from now on (saved as a rule, so a source’s old spelling never comes back)');
+  const propose = h('button', { type: 'button', disabled: true }, 'Propose');
+
+  // The amiibo to change: this value's (all ticked, except for the locked type) or a search.
+  const rows = h('tbody');
+  const rowFor = (entry) => {
+    const box = h('input', { type: 'checkbox', checked: ticked.get(entry.id) || false });
+    box.addEventListener('change', () => {
+      ticked.set(entry.id, box.checked);
+      update();
+    });
+    return h('tr', {},
+      h('td', {}, box),
+      h('td', {}, amiiboImage(entry)),
+      h('td', {}, h('strong', {}, entry.name), h('div', { class: 'small muted' }, h('code', {}, entry.id))),
+      h('td', { class: 'small' }, VALUE_FIELDS.filter(([key]) => key !== field).map(([key, label]) => h('div', {}, h('span', { class: 'muted' }, `${label}: `), entry[key]))));
+  };
+  for (const entry of members) ticked.set(entry.id, !locked);
+  const search = isNew ? h('input', { type: 'search', placeholder: 'Find amiibo to move (name, series, id)…', autocomplete: 'off' }) : null;
+  const renderRows = () => {
+    if (!isNew) return rows.replaceChildren(...members.map(rowFor));
+    const q = search.value.trim().toLowerCase();
+    const picked = catalogue.amiibo.filter((entry) => ticked.get(entry.id));
+    const found = q ? catalogue.amiibo.filter((entry) => !ticked.get(entry.id) && `${entry.name} ${entry.id} ${entry.amiiboSeries} ${entry.gameSeries} ${entry.character}`.toLowerCase().includes(q)).slice(0, 60) : [];
+    rows.replaceChildren(...[...picked, ...found].map(rowFor));
+  };
+  search?.addEventListener('input', renderRows);
+
+  const selectAll = (on) => {
+    for (const entry of members) ticked.set(entry.id, on);
+    renderRows();
+    update();
+  };
+
+  function plan() {
+    const ids = [...ticked].filter(([, on]) => on).map(([id]) => id);
+    const to = target.value.trim();
+    const all = !isNew && ids.length === members.length;
+    const into = counts.find((item) => item.value === to);
+    return { ids, to, all, into, isRename: all && !locked };
+  }
+
+  function update() {
+    const { ids, to, all, into, isRename } = plan();
+    const problems = [];
+    if (!ids.length) problems.push(isNew ? 'Find and tick the amiibo that get the new value.' : 'Tick at least one amiibo.');
+    if (!to) problems.push(`Type the ${isNew ? 'new value' : 'value they change to'}.`);
+    else if (to.length > 120) problems.push('Keep it under 120 characters.');
+    else if (to === value) problems.push('That’s the value they already have.');
+    if (locked && all) problems.push(`“${LOCKED_TYPE}” can’t be renamed or removed: the app’s default filter and completion are built on it. Untick the ones that stay figures.`);
+    ruleRow.hidden = !isRename;
+    propose.disabled = problems.length > 0;
+    let what = '';
+    if (!problems.length) {
+      if (isRename) {
+        what = into
+          ? `Merge: all ${plural(ids.length, 'amiibo', 'amiibo')} move into “${to}”, which ${into.count === 1 ? 'already has 1 amiibo' : `already has ${into.count}`}. “${value}” is gone afterwards.`
+          : `Rename: “${value}” becomes “${to}” on all ${plural(ids.length, 'amiibo', 'amiibo')}.`;
+      } else {
+        what = `Move ${plural(ids.length, 'amiibo', 'amiibo')}${isNew ? '' : ` of ${members.length}`} to ${into ? `“${to}” (${into.count} amiibo already)` : `the new value “${to}”`}. They’re marked as yours, so the tools leave them alone.`;
+      }
+      propose.textContent = isRename ? (into ? 'Propose the merge' : 'Propose the rename') : `Propose moving ${ids.length}`;
+    } else {
+      propose.textContent = 'Propose';
+    }
+    describe.replaceChildren(...(problems.length ? problems.map((line) => h('p', { class: 'small muted' }, line)) : [h('p', { class: 'small' }, what)]));
+  }
+  target.addEventListener('input', update);
+  propose.addEventListener('click', () => proposeValueChange({ field, from: value, ...plan(), rule: plan().isRename && rule.checked }));
+
+  const others = isNew ? [] : otherSpellings(catalogue, field, value);
+  view(
+    h('div', { class: 'card stack' },
+      h('div', { class: 'row spread' },
+        h('h2', {}, isNew ? `New ${valueFieldLabel(field).toLowerCase()} value` : `${valueFieldLabel(field)}: ${value}`),
+        h('button', { type: 'button', class: 'ghost', onclick: () => showTab(`catalogue/values/${field}`) }, 'Back to values')),
+      h('p', { class: 'small muted' }, isNew
+        ? 'Give the new value and tick the amiibo that get it. Opened as a pull request.'
+        : locked
+          ? `${plural(members.length, 'amiibo uses', 'amiibo use')} it. Tick the ones that should have another type. Opened as a pull request.`
+          : `${plural(members.length, 'amiibo uses', 'amiibo use')} it. Keep them all ticked to rename it (or merge it into an existing value), or tick only some to move those. Opened as a pull request.`),
+      locked ? noticeBanner({ title: `“${LOCKED_TYPE}” is locked.`, text: 'The app’s default filter and completion count are built on it, so it can’t be renamed or removed. You can still move single amiibo to another type: tick them below.' }) : null,
+      ...others.map((other) => h('div', { class: 'row small' },
+        h('span', { class: 'warn' }, `Also spelled “${other.value}”${other.field !== field ? ` in ${valueFieldLabel(other.field).toLowerCase()}` : ''} (${plural(other.count, 'amiibo', 'amiibo')}).`),
+        h('button', { type: 'button', class: 'ghost small', onclick: () => { target.value = other.value; update(); } }, 'Use that spelling'))),
+      h('datalist', { id: listId }, suggestions.map((option) => h('option', { value: option }))),
+      h('label', {}, isNew ? 'New value' : 'Change to', target),
+      describe,
+      ruleRow,
+      h('div', { class: 'row' },
+        propose,
+        isNew || locked ? null : h('button', {
+          type: 'button',
+          class: 'danger',
+          onclick: () => removeValue(field, value, members.length, counts),
+        }, 'Remove this value…'))),
+    h('div', { class: 'card stack' },
+      h('div', { class: 'row spread' },
+        h('h3', {}, isNew ? 'Amiibo that get it' : 'Its amiibo'),
+        isNew ? null : h('div', { class: 'row' },
+          h('button', { type: 'button', class: 'ghost small', onclick: () => selectAll(true) }, 'Tick all'),
+          h('button', { type: 'button', class: 'ghost small', onclick: () => selectAll(false) }, 'Untick all'))),
+      search,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'compact' }, rows))),
+  );
+  renderRows();
+  update();
+  target.focus();
+}
+
+/** Every amiibo needs a value, so removing one moves its amiibo to another (existing) one. */
+async function removeValue(field, value, count, counts) {
+  const select = h('select', {}, h('option', { value: '' }, 'Choose…'),
+    counts.filter((item) => item.value !== value).map((item) => h('option', { value: item.value }, `${item.value} (${item.count})`)));
+  const body = [
+    `Every amiibo needs ${field === 'type' ? 'a type' : `a ${valueFieldLabel(field).toLowerCase()}`}, so removing “${value}” moves its ${plural(count, 'amiibo', 'amiibo')} to another value.`,
+    h('label', {}, 'Move them to', select),
+    'Saved as a rule too, so the tools use that value from now on.',
+  ];
+  if (!(await confirmDialog(`Remove “${value}”?`, body, 'Continue', true))) return;
+  if (!select.value) return toast('Choose the value they move to.', true);
+  const ids = state.catalogue.amiibo.filter((entry) => entry[field] === value).map((entry) => entry.id);
+  return proposeValueChange({ field, from: value, ids, to: select.value, all: true, into: counts.find((item) => item.value === select.value), isRename: true, rule: true, removing: true });
+}
+
+/**
+ * One pull request: the field set to `to` on the ticked amiibo (re-read from the latest
+ * main), labelled allow-changes for the Guard. A rename or merge adds a rule to
+ * meta/renames.json (the tools apply it to everything they read) and marks values a tool
+ * had guessed as yours; a partial move marks the moved values as yours.
+ */
+async function proposeValueChange({ field, from, ids, to, into, isRename, rule, removing = false }) {
+  const label = valueFieldLabel(field);
+  const idSet = new Set(ids);
+  const summary = isRename
+    ? removing ? `Remove ${label.toLowerCase()} “${from}”: its ${plural(ids.length, 'amiibo', 'amiibo')} move to “${to}”`
+      : into ? `Merge ${label.toLowerCase()} “${from}” into “${to}” (${plural(ids.length, 'amiibo', 'amiibo')})`
+      : `Rename ${label.toLowerCase()} “${from}” to “${to}” (${plural(ids.length, 'amiibo', 'amiibo')})`
+    : `Move ${plural(ids.length, 'amiibo', 'amiibo')} to ${label.toLowerCase()} “${to}”`;
+  const names = state.catalogue.amiibo.filter((entry) => idSet.has(entry.id)).map((entry) => entry.name);
+  const notes = [
+    h('p', {}, `${summary}.`),
+    h('p', { class: 'small muted' }, someNames(names, 8)),
+    rule ? h('p', { class: 'small' }, `Rule for the tools: ${label.toLowerCase()} “${from}” is now “${to}”.`) : h('p', { class: 'small' }, 'The moved values are marked as yours, so the tools leave them alone.'),
+    h('p', { class: 'small muted' }, 'Labelled allow-changes so the Guard accepts it. Nothing changes until you merge it in Review.'),
+  ];
+  if (!(await confirmDialog(isRename ? (removing ? 'Remove this value?' : into ? 'Merge these values?' : 'Rename this value?') : 'Move these amiibo?', notes, 'Open pull request'))) return;
+  try {
+    let changed = 0;
+    const catalogue = await freshCatalogueWith((copy) => {
+      for (const entry of copy.amiibo) {
+        if (!idSet.has(entry.id)) continue;
+        // Someone else may have changed it since this page loaded: only what still has the old value.
+        if (from !== null && entry[field] !== from) continue;
+        if (entry[field] === to) continue;
+        entry[field] = to;
+        changed++;
+      }
+    });
+    if (!changed) return toast('Nothing to change: those amiibo already have that value (the catalogue changed since this page loaded?). Reload and try again.', true);
+    const provenance = (await fileJson(PROVENANCE).catch(() => null)) || {};
+    const mark = { source: 'manual', url: null, retrievedAt: new Date().toISOString(), run: `dashboard:${state.user.login}` };
+    for (const id of ids) {
+      const guessed = provenance[id]?.[field]?.guessed;
+      if (!rule || guessed) {
+        provenance[id] ??= {};
+        provenance[id][field] = mark;
+      }
+    }
+    const files = [
+      { path: 'data/catalogue.json', text: catalogueText(catalogue) },
+      { path: PROVENANCE, text: `${JSON.stringify(provenance, null, 2)}\n` },
+    ];
+    if (rule) {
+      const renames = (await fileJson(RENAMES).catch(() => null)) || { rules: [] };
+      renames.about = ABOUT[RENAMES];
+      renames.rules = [...(Array.isArray(renames.rules) ? renames.rules : []), { field, from, to, at: new Date().toISOString(), by: state.user.login }];
+      files.push({ path: RENAMES, text: `${JSON.stringify(renames, null, 2)}\n` });
+    }
+    const pr = await proposeChange({
+      branch: `admin/values-${field}-${stamp()}`,
+      title: summary,
+      body: [
+        `Proposed in the dashboard (Catalogue > Values) by @${state.user.login}.`,
+        '',
+        `${summary}: ${plural(changed, 'amiibo', 'amiibo')} change.`,
+        '',
+        ...names.slice(0, 60).map((name) => `- ${name}`),
+        ...(names.length > 60 ? [`- …and ${names.length - 60} more`] : []),
+        '',
+        rule ? `Adds a rule to \`${RENAMES}\`: eBrowse and AC Scan turn ${label.toLowerCase()} “${from}” into “${to}” in everything they read.` : 'The moved values are marked as yours (provenance "manual"), so the tools leave them alone.',
+      ].join('\n'),
+      files,
+      labels: ['allow-changes'],
     });
     toast(`Opened #${pr.number}. Merge it in Review.`);
     showTab('review');

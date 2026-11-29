@@ -29,6 +29,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
   background: var(--bg);
@@ -222,3 +223,21 @@ input.hex { width: 96px; margin: 0; font-family: ui-monospace, monospace; text-t
 .label { font-size: 14px; font-weight: 600; color: var(--muted); }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .pair label { margin: 0; }
+
+/* Data tool icons: the app mark's rays around what the tool does. */
+.tool-heading { display: flex; align-items: center; gap: 10px; }
+.tool-icon { flex: none; }
+.tool-icon .ray-red { fill: #E4002B; stroke: #E4002B; }
+.tool-icon .ray-lime { fill: #8CC63F; stroke: #8CC63F; }
+.tool-icon .ray-blue { fill: #009FE3; stroke: #009FE3; }
+.tool-icon .ray-green { fill: #00965E; stroke: #00965E; }
+.tool-icon .ray-yellow { fill: #F5A800; stroke: #F5A800; }
+.tool-icon .ray-grey { fill: var(--muted); stroke: var(--muted); }
+.tool-icon .glyph { stroke: var(--text); }
+
+/* Mode picker (Find new / Refresh existing / Full sweep). */
+.modes { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 0 0 12px; }
+.modes label.mode { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; color: var(--text); font-weight: 600; }
+.modes label.mode input { width: auto; margin: 3px 0 0; }
+.modes label.mode:has(input:checked) { border-color: var(--accent); background: var(--raised); }
+.modes .mode-help { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
