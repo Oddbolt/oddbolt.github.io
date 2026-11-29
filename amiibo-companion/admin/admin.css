@@ -1,4 +1,15 @@
 :root {
+  /* The app mark's ray colours (app theme.ts RayColors). */
+  --ray-red: #E4002B;
+  --ray-lime: #8CC63F;
+  --ray-blue: #009FE3;
+  --ray-green: #00965E;
+  --ray-yellow: #F5A800;
+  --ray-grey: #3A3F4B;
+  --rays: linear-gradient(90deg, var(--ray-red) 0 16.66%, var(--ray-yellow) 0 33.33%, var(--ray-lime) 0 50%, var(--ray-green) 0 66.66%, var(--ray-blue) 0 83.33%, var(--ray-grey) 0);
+  /* Springy like the app (src/constants/motion.ts: ~5% overshoot, settles in ~0.35 s). */
+  --spring: cubic-bezier(.3, 1.35, .6, 1);
+  --tab-color: var(--ray-blue);
   --bg: #f6f7fa;
   --surface: #ffffff;
   --raised: #eef0f5;
@@ -241,3 +252,110 @@ input.hex { width: 96px; margin: 0; font-family: ui-monospace, monospace; text-t
 .modes label.mode input { width: auto; margin: 3px 0 0; }
 .modes label.mode:has(input:checked) { border-color: var(--accent); background: var(--raised); }
 .modes .mode-help { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* ─── Style: rays and motion, like the app ─────────────────────────────── */
+
+/* Each tab has a ray colour, like the app's tabs (Collection red, Discover blue…). */
+body[data-tab="home"] { --tab-color: var(--ray-red); }
+body[data-tab="tools"] { --tab-color: var(--ray-blue); }
+body[data-tab="review"] { --tab-color: var(--ray-yellow); }
+body[data-tab="catalogue"] { --tab-color: var(--ray-green); }
+body[data-tab="links"] { --tab-color: var(--ray-red); }
+body[data-tab="news"] { --tab-color: var(--ray-lime); }
+body[data-tab="banner"] { --tab-color: var(--ray-yellow); }
+body[data-tab="history"] { --tab-color: var(--ray-blue); }
+
+body {
+  background:
+    radial-gradient(1100px 420px at -5% -12%, color-mix(in srgb, var(--ray-blue) 9%, transparent), transparent 62%),
+    radial-gradient(900px 420px at 105% -12%, color-mix(in srgb, var(--ray-red) 7%, transparent), transparent 62%),
+    var(--bg);
+  background-attachment: fixed;
+}
+.top { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); }
+/* The six rays as a thin band under the header. */
+.top::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px;
+  background: var(--rays); transform-origin: left; animation: grow .9s var(--spring) .1s both;
+}
+.brand img { animation: spin-in .7s var(--spring) both; }
+.brand h1 { animation: slide-in .5s var(--spring) .1s both; }
+.brand-sub { animation: slide-in .5s var(--spring) .18s both; }
+
+/* Active tab: tinted in its colour, with the app's short bar under it. */
+.tabs button { position: relative; transition: background .2s, color .2s; }
+.tabs button:hover { color: var(--text); }
+.tabs button.active { background: color-mix(in srgb, var(--tab-color) 16%, transparent); }
+.tabs button.active::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 3px; border-radius: 2px;
+  background: var(--tab-color); animation: grow .35s var(--spring) both;
+}
+
+/* Card titles get the tab's short ray bar, like the app's tab titles. */
+#view h2:not(.tool-heading):not(.store-title)::before {
+  content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 10px; border-radius: 2px;
+  background: var(--tab-color); vertical-align: -.1em;
+}
+.card { box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+
+/* Cards rise in one after another when a page opens (only the page's own cards: parts
+   that refresh themselves, like a running tool's list, don't flicker). */
+#view > * { animation: rise .45s var(--spring) both; }
+#view > *:nth-child(2) { animation-delay: .05s; }
+#view > *:nth-child(3) { animation-delay: .1s; }
+#view > *:nth-child(4) { animation-delay: .15s; }
+#view > *:nth-child(5) { animation-delay: .2s; }
+#view > *:nth-child(n+6) { animation-delay: .25s; }
+#view > .no-rise { animation: none; }
+.tool-grid > .card, .grid > .card { animation: rise .45s var(--spring) both; }
+.tool-grid > .card:nth-child(2), .grid > .card:nth-child(2) { animation-delay: .06s; }
+.tool-grid > .card:nth-child(3), .grid > .card:nth-child(3) { animation-delay: .12s; }
+.tool-grid > .card:nth-child(n+4) { animation-delay: .18s; }
+
+/* Home stats: each with a ray colour. */
+.grid > .stat { border-top: 3px solid var(--ray-red); }
+.grid > .stat:nth-child(2) { border-top-color: var(--ray-yellow); }
+.grid > .stat:nth-child(3) { border-top-color: var(--ray-green); }
+
+/* Tool cards lift a little under the pointer; tool icons spin in like the app mark. */
+.card.tool { transition: transform .3s var(--spring), box-shadow .3s; }
+.card.tool:not(.planned):hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, .1); }
+.tool-icon { animation: spin-in .7s var(--spring) .1s both; }
+
+/* Buttons spring when pressed, like the app's tiles. */
+button { transition: transform .3s var(--spring), filter .15s, background .2s; }
+button:hover:not(:disabled) { filter: brightness(1.08); }
+button:active:not(:disabled) { transform: scale(.95); transition-duration: .08s; }
+tr.clickable { transition: background .15s; }
+
+/* Dialogs pop in; the toast slides up. */
+dialog[open] { animation: pop .35s var(--spring) both; }
+dialog[open]::backdrop { animation: fade .25s both; }
+.toast:not([hidden]) { animation: toast-in .4s var(--spring) both; }
+
+/* Loading: the rays shimmer. */
+.loader { max-width: 320px; margin: 48px auto; text-align: center; }
+.ray-bar { height: 4px; border-radius: 2px; background: var(--rays); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+
+/* Sign in: the big mark spins in. */
+.hero-mark { display: block; width: 72px; height: 72px; margin: 0 auto 12px; animation: spin-in .8s var(--spring) both; }
+
+/* Store logos (Links). */
+.store-logo { border-radius: 5px; flex: none; vertical-align: middle; }
+.store-head, .store-title { display: inline-flex; align-items: center; gap: 8px; }
+h3.store-title { margin: 0; font-size: 16px; color: var(--text); text-transform: none; letter-spacing: 0; }
+.list-table td { vertical-align: middle; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes spin-in { from { opacity: 0; transform: rotate(-140deg) scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes shimmer { from { background-position: 0 0; } to { background-position: 200% 0; } }
+
+/* Like the app's Animations switch following Android's "Remove animations". */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

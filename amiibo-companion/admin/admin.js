@@ -147,7 +147,8 @@ function h(tag, attrs = {}, ...children) {
     if (key === 'class') el.className = value;
     else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
     else if (key === 'href' || key === 'src') {
-      if (/^(https:|blob:|data:image\/)/.test(String(value))) el.setAttribute(key, value);
+      // Links and pictures from outside, or this dashboard's own image files ("stores/amazon.png").
+      if (/^(https:|blob:|data:image\/)/.test(String(value)) || /^[a-z0-9-]+(\/[a-z0-9.-]+)*\.(png|webp|svg)$/i.test(String(value))) el.setAttribute(key, value);
     } else el.setAttribute(key, value === true ? '' : value);
   }
   for (const child of children.flat(Infinity)) {
@@ -193,6 +194,13 @@ function toolIcon(kind, size = 28) {
 }
 
 /** A tool's title with its icon (data tools only). */
+/** A store's logo (stores/<id>.png, the app's own); nothing for a store without one. */
+const STORE_LOGOS = new Set(['amazon', 'bestbuy', 'walmart']);
+function storeLogo(retailer, size = 22) {
+  if (!STORE_LOGOS.has(retailer.id)) return null;
+  return h('img', { class: 'store-logo', src: `stores/${retailer.id}.png`, alt: '', width: size, height: size });
+}
+
 function toolHeading(tool, tag = 'h2') {
   return h(tag, { class: tool.icon ? 'tool-heading' : '' }, tool.icon ? toolIcon(tool.icon) : null, tool.title);
 }
@@ -235,7 +243,7 @@ function view(...children) {
 }
 
 function loading(text = 'Loading…') {
-  view(h('p', { class: 'muted' }, text));
+  view(h('div', { class: 'loader' }, h('div', { class: 'ray-bar' }), h('p', { class: 'muted small' }, text)));
 }
 
 /** Asks for confirmation in a dialog. Resolves true only on the confirm button. */
@@ -540,6 +548,7 @@ function showTab(name, ...args) {
   if (args.length === 0 && rest.length) args = rest.map((part) => decodeURIComponent(part));
   if (!TABS[tab]) return showTab('home');
   state.tab = tab;
+  document.body.dataset.tab = tab;
   for (const button of document.querySelectorAll('#tabs button')) {
     button.classList.toggle('active', button.dataset.tab === tab);
   }
@@ -1085,6 +1094,8 @@ function swapCard(card, next, itemId) {
     || card;
   const top = anchor.getBoundingClientRect().top;
   const id = anchor.dataset.item;
+  // Swapped in place: no rise-in animation (it would jump and throw off the scroll position).
+  next.classList.add('no-rise');
   card.replaceWith(next);
   const again = (id && [...next.querySelectorAll('.change[data-item]')].find((el) => el.dataset.item === id)) || next;
   window.scrollBy(0, again.getBoundingClientRect().top - top);
@@ -2616,7 +2627,9 @@ async function showCatalogue(id, ...rest) {
           h('button', { type: 'button', onclick: () => showTab('catalogue/new', 'new') }, 'Add amiibo'),
           h('button', { type: 'button', class: 'ghost', onclick: () => showTab('catalogue/values') }, 'Values (series, type…)'),
           h('button', { type: 'button', class: 'ghost', onclick: async () => { state.catalogue = null; showTab('catalogue'); } }, 'Reload')))),
-    h('div', { class: 'card table-wrap' }, h('table', {}, h('tbody', {}, body))),
+    h('div', { class: 'card table-wrap' }, h('table', { class: 'list-table' },
+      h('thead', {}, h('tr', {}, ...['Picture', 'amiibo', 'ID', 'Release dates', 'Source'].map((title) => h('th', {}, title)))),
+      body)),
   );
   render();
   search.focus();
@@ -3842,7 +3855,8 @@ async function showLinks(id) {
       return h('tr', { class: 'clickable', onclick: () => showTab(`links/${encodeURIComponent(entry.id)}`, entry.id) },
         h('td', {}, amiiboImage(entry)),
         h('td', {}, h('strong', {}, entry.name), h('div', { class: 'small muted' }, `${entry.amiiboSeries} · ${newest(entry) || 'no date'}`)),
-        ...retailers.map((retailer) => h('td', {}, h('div', { class: 'small muted' }, retailer.name), linkStatusPill(links.get(retailer.id)))));
+        h('td', {}, h('code', { class: 'small' }, entry.id)),
+        ...retailers.map((retailer) => h('td', {}, linkStatusPill(links.get(retailer.id)))));
     }));
   };
   search.addEventListener('input', render);
@@ -3854,7 +3868,11 @@ async function showLinks(id) {
       h('div', { class: 'row' }, h('div', { class: 'grow' }, search), h('div', {}, filter)),
       h('div', { class: 'row spread' }, count,
         h('button', { type: 'button', class: 'ghost', onclick: () => { state.catalogue = null; showTab('links'); } }, 'Reload'))),
-    h('div', { class: 'card table-wrap' }, h('table', {}, body)),
+    h('div', { class: 'card table-wrap' }, h('table', { class: 'list-table' },
+      h('thead', {}, h('tr', {},
+        h('th', {}, 'Picture'), h('th', {}, 'amiibo'), h('th', {}, 'ID'),
+        ...retailers.map((retailer) => h('th', {}, h('span', { class: 'store-head' }, storeLogo(retailer, 20), retailer.name))))),
+      body)),
   );
   render();
   search.focus();
@@ -3879,7 +3897,7 @@ function showLinkEntry(id, catalogue, file) {
     showParsed();
     const node = h('div', { class: 'card stack' },
       h('div', { class: 'row spread' },
-        h('h3', {}, retailer.name),
+        h('h3', { class: 'store-title' }, storeLogo(retailer, 28), retailer.name),
         item ? h('div', { class: 'row small' }, linkStatusPill(item), item.verifiedAt ? h('span', { class: 'muted' }, `last ok ${item.verifiedAt}`) : null) : pill('no link')),
       item ? h('div', { class: 'small' }, 'Now: ', link(item.directUrl, item.directUrl), item.affiliateUrl ? h('div', {}, 'Affiliate: ', link(item.affiliateUrl, item.affiliateUrl), ' ', linkStatusPill({ directStatus: item.affiliateStatus })) : null) : null,
       h('label', {}, 'Product page', direct), parsed,
