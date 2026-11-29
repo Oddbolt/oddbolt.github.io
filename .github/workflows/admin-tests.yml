@@ -1,0 +1,25 @@
+name: Remote Admin tests
+
+# Checks Remote Admin's scripts parse and its pure helpers behave (_tests/), on every change.
+on:
+  push:
+    branches: [main]
+    paths: ['amiibo-companion/admin/**', '_tests/**', '.github/workflows/admin-tests.yml']
+  pull_request:
+    paths: ['amiibo-companion/admin/**', '_tests/**']
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Scripts parse
+        run: for file in amiibo-companion/admin/*.js; do node --check "$file"; done
+      - name: Unit tests
+        run: node --test _tests/*.test.mjs
