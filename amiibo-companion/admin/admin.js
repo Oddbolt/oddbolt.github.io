@@ -91,7 +91,7 @@ const TOOLS = [
     name: 'AC Scan',
     title: 'AC Scan Tool',
     icon: 'scan',
-    description: 'Our own reader of Nintendo’s sites (US and Europe), with pictures cut out of their white background. Find new adds amiibo Nintendo lists that we don’t have (temporary ids); Refresh existing fills empty fields and pictures, replaces guesses and corrects release dates to Nintendo’s own. Never touches your edits.',
+    description: 'Our own reader of Nintendo’s sites (US and Europe), with pictures cut out of their white background. Find new adds amiibo Nintendo lists that we don’t have (temporary ids); Refresh existing fills empty fields and pictures and replaces guesses. Dates we have stay (Nintendo’s pages are often a day early or show a re-release); differences are listed. Never touches your edits.',
     workflow: 'acscan.yml',
     reports: true,
     modes: true,
@@ -2116,7 +2116,6 @@ const WHY_TEXT = {
   'replaces a guess': 'replace a value a tool guessed',
   'had no picture': 'add a missing picture',
   'AmiiboAPI and amiibo life agree': 'correct a release date both sources agree on',
-  'Nintendo’s own date': 'use Nintendo’s own release date for its region',
   'your value': 'set to your value',
 };
 
@@ -2140,8 +2139,6 @@ function explainRefresh(report) {
   const check = [];
   const corrected = changes.filter((change) => change.why === 'AmiiboAPI and amiibo life agree').length;
   if (corrected) check.push(`${plural(corrected, 'release date')} that we already had ${corrected === 1 ? 'is' : 'are'} corrected because both sources agree. Worth a quick look in Changes.`);
-  const official = changes.filter((change) => change.why === 'Nintendo’s own date').length;
-  if (official) check.push(`${plural(official, 'release date')} that we already had ${official === 1 ? 'is' : 'are'} changed to Nintendo’s own date for that region. Check ${official === 1 ? 'it isn’t' : 'they aren’t'} a re-release date (open the page link), and untick any that are.`);
   return {
     found: changes.length > 0,
     headline: changes.length ? `${plural(changes.length, 'change')} to ${plural(amiibo, 'amiibo', 'amiibo')}: ${joinAnd(what)}.` : 'Nothing to change.',
