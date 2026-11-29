@@ -403,46 +403,20 @@ function forgetVault() {
   storage('local')?.removeItem(VAULT_KEY);
 }
 
-// The token's expiry date. GitHub sends it in a response header that browsers aren't allowed
-// to read (not in Access-Control-Expose-Headers), so you type it once from GitHub's token page.
-const EXPIRY_KEY = 'admin.tokenExpires';
-const EXPIRY_WARN_DAYS = 14;
-const TOKEN_PAGE = 'https://github.com/settings/personal-access-tokens';
-
-function tokenExpiry() {
-  const value = storage('local')?.getItem(EXPIRY_KEY) || '';
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+/**
+ * A highlighted notice card (the style first used for the token-expiry prompt): a bold title,
+ * a sentence, optional controls in a row and an optional muted help line. kind: 'warn' (amber)
+ * or 'error' (red). Use it for anything that needs attention, e.g. on Home.
+ */
+function noticeBanner({ kind = 'warn', title, text = '', actions = [], help = null }) {
+  return h('div', { class: `banner is-${kind}` },
+    h('strong', {}, title), text ? ` ${text}` : '',
+    actions.length ? h('div', { class: 'row' }, actions) : null,
+    help ? h('span', { class: 'small muted' }, help) : null);
 }
 
-function setTokenExpiry(value) {
-  if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) storage('local')?.setItem(EXPIRY_KEY, value);
-  else storage('local')?.removeItem(EXPIRY_KEY);
-}
-
-function daysUntil(date) {
-  const today = new Date();
-  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  const [y, m, d] = date.split('-').map(Number);
-  return Math.round((Date.UTC(y, m - 1, d) - start) / 86400000);
-}
-
-/** Home's token card: a warning in the last 14 days, a prompt when the date isn't set, else nothing. */
-function tokenExpiryCard() {
-  const date = tokenExpiry();
-  const input = h('input', { type: 'date', value: date || '', class: 'inline-date' });
-  const save = h('button', { type: 'button', class: 'ghost small', onclick: () => { setTokenExpiry(input.value); showTab('home'); } }, 'Save');
-  const how = h('span', { class: 'small muted' }, 'GitHub: your avatar > Settings > Developer settings > Personal access tokens > Fine-grained tokens shows “Expires on”. ', link('Open', TOKEN_PAGE));
-  if (!date) {
-    return h('div', { class: 'banner is-warn' }, h('strong', {}, 'When does your token expire?'), ' Set the date so Home can warn you two weeks ahead.',
-      h('div', { class: 'row' }, input, save), how);
-  }
-  const days = daysUntil(date);
-  if (days > EXPIRY_WARN_DAYS) return null;
-  const title = days < 0 ? 'Your token has expired.' : days === 0 ? 'Your token expires today.' : `Your token expires in ${plural(days, 'day')}.`;
-  return h('div', { class: `banner is-${days <= 3 ? 'error' : 'warn'}` }, h('strong', {}, title),
-    ' Make a new one with the same repository and permissions (Actions, Contents, Issues, Pull requests: read and write; 90 days), sign out here, sign in with it and set the new date. Then delete the old token on GitHub.',
-    h('div', { class: 'row' }, input, save), how);
-}
+// The old token-expiry prompt saved a date here; it's no longer used.
+storage('local')?.removeItem('admin.tokenExpires');
 
 async function signIn(token, repo) {
   state.token = token;
@@ -476,7 +450,6 @@ function startIdleLock() {
 
 function signOut() {
   forgetVault();
-  setTokenExpiry(null);
   state.token = '';
   state.catalogue = null;
   location.hash = '';
@@ -601,7 +574,6 @@ async function showHome() {
   };
 
   view(
-    tokenExpiryCard(),
     h('div', { class: 'grid' },
       stat('Published amiibo', published ? String(published.amiibo.length) : '?', published ? `Data from ${when(published.generatedAt)}` : 'Couldn’t read the public data'),
       stat('Waiting for review', String(pulls.length), pulls.length ? 'See Review' : 'Nothing to merge'),
@@ -2830,7 +2802,6 @@ function start() {
     try {
       await signIn(token, repo);
       if (remember) await saveVault(token, passphrase);
-      if ($('#token-expires').value) setTokenExpiry($('#token-expires').value);
       $('#token').value = '';
       $('#new-passphrase').value = '';
     } catch (error) {
@@ -2849,8 +2820,6 @@ function start() {
       const token = await openVault(passphrase);
       $('#passphrase').value = '';
       await signIn(token, storage('local')?.getItem('admin.repo') || '');
-      const expires = tokenExpiry();
-      if (expires && daysUntil(expires) <= EXPIRY_WARN_DAYS) toast(daysUntil(expires) < 0 ? 'Your token has expired: see Home.' : `Your token expires in ${plural(daysUntil(expires), 'day')}: see Home.`, true);
       if (passphrase.length < MIN_PASSPHRASE) {
         toast(`Your passphrase is under ${MIN_PASSPHRASE} characters, which can be guessed offline. Sign out, then sign in with “Remember” and a longer one.`, true);
       }
