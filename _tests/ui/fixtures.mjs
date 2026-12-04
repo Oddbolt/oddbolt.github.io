@@ -129,7 +129,7 @@ export const pr = {
   title: 'eBrowse: Full sweep',
   state: 'open',
   body: 'eBrowse Full sweep run 900001',
-  head: { ref: 'ebrowse/update', sha: 'headsha' },
+  head: { ref: 'ebrowse/update', sha: 'headsha', repo: { full_name: 'Oddbolt/amiibo-data' } },
   base: { ref: 'main', sha: 'basesha' },
   labels: [{ name: 'ebrowse' }, { name: 'allow-changes' }],
   updated_at: '2026-12-02T10:05:00Z',

@@ -254,3 +254,13 @@ test('a catalogue edit is proposed as a pull request, never written to main', as
   assert.deepEqual(toMain, []);
   assert.ok(writes.some((write) => write.method === 'POST' && write.path === '/pulls'));
 });
+
+test('merging in Review merges, then deletes the pull request’s branch', async () => {
+  await open('review');
+  writes.length = 0;
+  await page.click('#view button:text-is("Merge")');
+  await confirm('Merge');
+  await page.waitForTimeout(500);
+  assert.deepEqual(writes.map((write) => `${write.method} ${write.path}`).slice(0, 2), ['PUT /pulls/12/merge', 'DELETE /git/refs/heads/ebrowse/update']);
+  assert.equal(writes[0].body.sha, 'headsha');
+});

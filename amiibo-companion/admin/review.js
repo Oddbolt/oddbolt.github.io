@@ -303,6 +303,7 @@ async function mergePr(pr, files, toolGuardOutcome) {
   if (!(await confirmDialog(`Merge #${pr.number}?`, notes, 'Merge'))) return;
   try {
     await gh(repoPath(`/pulls/${pr.number}/merge`), { method: 'PUT', body: { merge_method: 'squash', sha: pr.head.sha } });
+    await deletePrBranch(pr);
     state.catalogue = null;
     toast(`Merged #${pr.number}. Publish is running.`);
     showTab('review');
@@ -315,10 +316,22 @@ async function mergePr(pr, files, toolGuardOutcome) {
   }
 }
 
+/**
+ * Deletes a merged or closed pull request's branch, so branches don't pile up (tools make
+ * theirs again on their next run). Only branches in this repository, never main or the
+ * reports branch; a failure changes nothing else.
+ */
+async function deletePrBranch(pr) {
+  const ref = pr.head?.ref;
+  if (!ref || ref === 'main' || ref === REPORTS_BRANCH || pr.head.repo?.full_name !== state.repo) return;
+  await gh(repoPath(`/git/refs/heads/${ref.split('/').map(encodeURIComponent).join('/')}`), { method: 'DELETE' }).catch(() => {});
+}
+
 async function closePr(pr) {
   if (!(await confirmDialog(`Close #${pr.number}?`, 'The proposal is dropped. Nothing in the data changes.', 'Close PR'))) return;
   try {
     await gh(repoPath(`/pulls/${pr.number}`), { method: 'PATCH', body: { state: 'closed' } });
+    await deletePrBranch(pr);
     toast(`Closed #${pr.number}.`);
     showTab('review');
   } catch (error) {
