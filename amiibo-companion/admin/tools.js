@@ -115,7 +115,8 @@ const TOOLS = [
     title: 'Data Doctor',
     source: 'Oddbolt',
     version: '1.0.0',
-    icon: 'pulse',
+    // Your picture for it (the owner's choice, Dec 3, 2026).
+    image: 'tools/doctor.webp',
     description: 'Checks our own data for what the other tools can’t see: the same amiibo twice, one value spelled two ways, impossible dates, missing pictures, store links under old ids, guessed values nobody checked. Reads nothing outside the data and changes nothing: each finding has a Fix button that opens the page that fixes it.',
     workflow: 'data-doctor.yml',
     reports: true,
@@ -151,8 +152,8 @@ const RAYS = [[218, 'red'], [180, 'lime'], [142, 'blue'], [-38, 'green'], [0, 'y
 
 /**
  * A ray icon for a tool without a picture of its own: the app mark's rays around a glyph of
- * what the tool does, instead of the figure: "scan" (a magnifier: AC Scan), "pulse" (a
- * heartbeat: Data Doctor), "globe" or "link" (a chain link), free for other tools.
+ * what the tool does, instead of the figure: "scan" (a magnifier: AC Scan); "pulse" (a
+ * heartbeat), "globe" and "link" (a chain link) are free for other tools.
  */
 function toolIcon(kind, size = 28) {
   const rays = RAYS.map(([angle, color]) => svg('polygon', {
