@@ -19,7 +19,8 @@ async function showCatalogue(id, ...rest) {
     h('option', { value: '' }, 'All'),
     h('option', { value: 'snm' }, 'Added by a data tool'),
     h('option', { value: 'temp' }, 'Temporary ids'),
-    h('option', { value: 'missing' }, 'Missing dates'));
+    h('option', { value: 'missing' }, 'Missing dates'),
+    h('option', { value: 'guessed' }, 'Guessed values'));
   const body = h('tbody');
   const count = h('span', { class: 'muted small' });
   const render = () => {
@@ -28,6 +29,7 @@ async function showCatalogue(id, ...rest) {
       if (filter.value === 'snm' && entry.source !== 'snm') return false;
       if (filter.value === 'temp' && !entry.id.startsWith('ob-')) return false;
       if (filter.value === 'missing' && REGIONS.every((r) => entry.release[r])) return false;
+      if (filter.value === 'guessed' && !Object.values(state.provenance[entry.id] || {}).some((record) => record.guessed)) return false;
       if (!q) return true;
       return `${entry.name} ${entry.id} ${entry.amiiboSeries} ${entry.gameSeries} ${entry.character}`.toLowerCase().includes(q);
     });
@@ -74,7 +76,7 @@ function showEntry(id) {
     inputs[key] = input;
     const source = prov[key];
     return h('label', {}, label, input,
-      source ? h('span', { class: 'small muted' }, `From ${source.source}, ${when(source.retrievedAt)} `, source.url ? link('page', source.url) : null) : null);
+      source ? h('span', { class: `small ${source.guessed ? 'warn' : 'muted'}` }, `${source.guessed ? 'Guessed by' : 'From'} ${source.source}, ${when(source.retrievedAt)} `, source.url ? link('page', source.url) : null) : null);
   };
   view(
     h('div', { class: 'card' },
@@ -96,6 +98,7 @@ function showEntry(id) {
       h('div', { class: 'row' },
         h('button', { type: 'button', onclick: () => saveEntry(entry, inputs) }, 'Propose these changes'),
         entry.id.startsWith('ob-') ? h('button', { type: 'button', class: 'ghost', onclick: () => promoteEntry(entry) }, 'Set real id') : null,
+        guessedFields(entry).length ? h('button', { type: 'button', class: 'ghost', onclick: () => confirmGuessed(entry) }, 'Guessed values look right') : null,
         h('button', { type: 'button', class: 'danger', onclick: () => removeEntry(entry) }, 'Propose removal')),
       h('p', { class: 'small muted' }, 'Changes are opened as a pull request. They go live only after you merge them in Review.')),
   );
@@ -251,6 +254,36 @@ async function saveEntry(entry, inputs) {
     showTab('review');
   } catch (error) {
     toast(`Couldn’t open the pull request: ${error.message}`, true);
+  }
+}
+
+/** The fields of an amiibo a tool guessed (provenance `guessed`) and nobody has checked. */
+function guessedFields(entry) {
+  return Object.entries(state.provenance[entry.id] || {}).filter(([, record]) => record.guessed).map(([field]) => field);
+}
+
+/**
+ * Marks an amiibo's guessed values as yours without changing them: provenance only,
+ * straight to main like the skip list (meta/ isn't published, so the app sees no change).
+ * The tools then leave those values alone and the Data Doctor stops listing them.
+ */
+async function confirmGuessed(entry) {
+  const fields = guessedFields(entry);
+  const value = (field) => (field.startsWith('release.') ? entry.release[field.slice(8)] : entry[field]) ?? 'empty';
+  const list = h('ul', { class: 'list small' }, fields.map((field) => h('li', {}, `${fieldLabel(field)}: ${value(field)}`)));
+  if (!(await confirmDialog(`Keep ${entry.name}’s guessed values?`, ['These were guessed by a tool. Keeping them marks them as yours, so the tools leave them alone and the Data Doctor stops listing them. Nothing in the app changes.', list], 'Keep them'))) return;
+  try {
+    const mark = { source: 'manual', url: null, retrievedAt: new Date().toISOString(), run: `dashboard:${state.user.login}` };
+    await writeMetaList(PROVENANCE, (data) => {
+      delete data.about;
+      data[entry.id] ??= {};
+      for (const field of fields) data[entry.id][field] = mark;
+    }, `Checked ${entry.name}: guessed ${fields.map(fieldLabel).join(', ').toLowerCase()} kept (Remote Admin)`);
+    state.provenance[entry.id] = { ...(state.provenance[entry.id] || {}), ...Object.fromEntries(fields.map((field) => [field, mark])) };
+    toast('Kept. The tools now treat these as yours.');
+    showEntry(entry.id);
+  } catch (error) {
+    toast(`Couldn’t save it: ${error.message}`, true);
   }
 }
 

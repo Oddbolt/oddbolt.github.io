@@ -110,6 +110,25 @@ const TOOLS = [
     settings: (tool) => affiliateSettingsCard(tool),
   },
   {
+    id: 'doctor',
+    name: 'Data Doctor',
+    title: 'Data Doctor',
+    source: 'Oddbolt',
+    version: '1.0.0',
+    icon: 'pulse',
+    description: 'Checks our own data for what the other tools can’t see: the same amiibo twice, one value spelled two ways, impossible dates, missing pictures, store links under old ids, guessed values nobody checked. Reads nothing outside the data and changes nothing: each finding has a Fix button that opens the page that fixes it.',
+    workflow: 'data-doctor.yml',
+    reports: true,
+    // Only a report: no dry run, no pull request, no Guard.
+    reportOnly: true,
+    schedule: 'Runs Wednesdays and after every data change',
+    main: 'duplicates',
+    compare: ['duplicates', 'spellings', 'impossibleDates', 'linkIssues'],
+    sections: DOCTOR_SECTIONS,
+    brief: doctorBrief,
+    explain: explainDoctor,
+  },
+  {
     id: 'publish',
     name: 'Publish',
     title: 'Publish',
@@ -119,7 +138,10 @@ const TOOLS = [
     schedule: 'Runs after every change',
   },
 ];
+for (const meta of Object.values(DOCTOR_SECTIONS)) meta.key ??= (item) => `${item.id || ''}|${item.name}`;
 const toolById = (id) => TOOLS.find((tool) => tool.id === id);
+/** Report-only tools (the Data Doctor): a check, never a dry run or a pull request. */
+const isReportOnly = (report) => Boolean(toolById(report?.tool)?.reportOnly);
 const toolForBranch = (ref) => TOOLS.find((tool) => tool.branch && ref === tool.branch);
 const EDITABLE = ['name', 'character', 'gameSeries', 'amiiboSeries', 'type', 'imageFallback'];
 const REGIONS = ['na', 'eu', 'jp', 'au'];
@@ -129,8 +151,8 @@ const RAYS = [[218, 'red'], [180, 'lime'], [142, 'blue'], [-38, 'green'], [0, 'y
 
 /**
  * A ray icon for a tool without a picture of its own: the app mark's rays around a glyph of
- * what the tool does, instead of the figure: "scan" (a magnifier: AC Scan), "globe" or
- * "link" (a chain link), free for other tools.
+ * what the tool does, instead of the figure: "scan" (a magnifier: AC Scan), "pulse" (a
+ * heartbeat: Data Doctor), "globe" or "link" (a chain link), free for other tools.
  */
 function toolIcon(kind, size = 28) {
   const rays = RAYS.map(([angle, color]) => svg('polygon', {
@@ -144,6 +166,8 @@ function toolIcon(kind, size = 28) {
     ? svg('g', { class: 'glyph', fill: 'none', 'stroke-width': 26, transform: 'rotate(-45 512 512)' },
         svg('rect', { x: 400, y: 470, width: 130, height: 84, rx: 42 }),
         svg('rect', { x: 494, y: 470, width: 130, height: 84, rx: 42 }))
+    : kind === 'pulse'
+    ? svg('path', { class: 'glyph', fill: 'none', 'stroke-width': 28, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', d: 'M372 520h66l34-78 52 160 40-118 22 36h76' })
     : kind === 'globe'
     ? svg('g', { class: 'glyph', fill: 'none', 'stroke-width': 26, 'stroke-linecap': 'round' },
         svg('circle', { cx: 512, cy: 512, r: 128 }),
@@ -191,6 +215,7 @@ function runPill(run) {
 
 /** "dry run" or "pull request run": from the report, else from the run's title (see run-name in the workflows). */
 function runKind(run, report) {
+  if (isReportOnly(report) || TOOLS.find((tool) => tool.workflow === run?.path?.split('/').pop())?.reportOnly) return 'check';
   if (report) return report.dryRun ? 'dry run' : 'pull request run';
   const title = run?.display_title || '';
   if (/dry run/i.test(title)) return 'dry run';
@@ -249,7 +274,7 @@ async function showHome() {
     const lastLine = running
       ? `Running now (${runKind(run, null)}, started ${when(run.run_started_at || run.created_at)})`
       : report
-        ? `Last run, ${reportKind(report)} (${when(report.startedAt)}): ${tool.brief(reportCounts(report))}${report.guard?.outcome && report.guard.outcome !== 'success' ? ' · Guard blocked it' : ''}`
+        ? `Last run, ${reportKind(report)} (${when(report.startedAt)}): ${tool.brief(reportCounts(report))}${report.guard?.outcome === 'failure' ? ' · Guard blocked it' : ''}`
         : run ? `Last run ${when(run.created_at)}` : 'Not run yet';
     return h('div', { class: `card tool${tool.planned ? ' planned' : ''}` },
       h('div', { class: 'row spread' }, toolHeading(tool), tool.planned ? pill('planned') : runPill(run)),
@@ -259,7 +284,7 @@ async function showHome() {
       tool.planned ? null : h('div', { class: 'row' },
         tool.reports
           ? [h('button', { type: 'button', onclick: () => showTab(`tools/${tool.id}`) }, 'Open'),
-             h('button', { type: 'button', class: 'ghost', onclick: () => runTool(tool, true) }, 'Dry run')]
+             h('button', { type: 'button', class: 'ghost', onclick: () => runTool(tool, true) }, tool.reportOnly ? 'Run check' : 'Dry run')]
           : h('button', { type: 'button', class: 'ghost', onclick: () => runTool(tool, false) }, `Run ${tool.name.toLowerCase()}`),
         run ? link('Last log', run.html_url) : null));
   };
@@ -298,6 +323,7 @@ function modePicker(name, modes, initial = modes[0].value) {
 
 /** "Full sweep dry run": a report's mode and kind. */
 function reportKind(report) {
+  if (isReportOnly(report)) return 'check';
   const kind = report.dryRun ? 'dry run' : 'pull request run';
   return report.options?.mode ? `${modeName(report.options.mode)} ${kind}` : kind;
 }
@@ -307,7 +333,9 @@ function reportKind(report) {
  * mode: the dialog has the picker when none was chosen yet); options as chosen.
  */
 async function runTool(tool, dryRun, options = {}) {
-  const body = [tool.reports
+  const body = [tool.reportOnly
+    ? 'It checks the catalogue, store links and pictures and saves a report. It reads nothing outside the data and changes nothing.'
+    : tool.reports
     ? dryRun
       ? 'It reads the sources and saves a report of what it would do. Nothing in the data changes and no pull request is opened.'
       : 'If it finds anything, it opens (or updates) its pull request for you to review. Nothing changes until you merge it.'
@@ -332,19 +360,21 @@ async function runTool(tool, dryRun, options = {}) {
     body.push(warning);
   }
   const mode = () => (picker ? picker.value() : options.mode);
-  const title = tool.reports
+  const title = tool.reportOnly
+    ? `Run ${tool.name}?`
+    : tool.reports
     ? `${tool.name}: ${dryRun ? 'dry run' : 'run and open a pull request'}${tool.modes && options.mode ? ` (${modeName(options.mode)})` : ''}?`
     : `Run ${tool.name}?`;
   if (!(await confirmDialog(title, body, 'Run'))) return;
   // Only the inputs the workflow has (an old report's options, like SNM's "nintendo", would be refused).
-  const inputs = tool.reports ? { dry_run: dryRun ? 'true' : 'false', ...(tool.modes ? { mode: mode() } : options) } : {};
+  const inputs = tool.reports && !tool.reportOnly ? { dry_run: dryRun ? 'true' : 'false', ...(tool.modes ? { mode: mode() } : options) } : {};
   try {
     // The newest run before this one: run ids only go up, so a higher one is the new run.
     const before = tool.reports ? await gh(repoPath(`/actions/workflows/${tool.workflow}/runs?per_page=1`)).catch(() => null) : null;
     await dispatch(tool.workflow, inputs);
     if (tool.reports) {
       // Its page shows the run as it starts, follows it and shows the result when it's done.
-      state.started = { toolId: tool.id, at: Date.now(), afterId: before?.workflow_runs?.[0]?.id ?? 0, kind: dryRun ? 'dry run' : 'pull request run', mode: inputs.mode || null };
+      state.started = { toolId: tool.id, at: Date.now(), afterId: before?.workflow_runs?.[0]?.id ?? 0, kind: tool.reportOnly ? 'check' : dryRun ? 'dry run' : 'pull request run', mode: inputs.mode || null };
       toast(`${tool.name} started. This page follows it and shows the result when it’s done.`);
       showTab(`tools/${tool.id}`);
     } else {
@@ -377,10 +407,14 @@ async function showTools(toolId, kind, runId) {
       h('div', { class: 'row spread' }, toolHeading(tool), h('button', { type: 'button', class: 'ghost', onclick: () => showTab('tools') }, 'All tools')),
       h('p', { class: 'small muted' }, tool.description, tool.schedule ? ` ${tool.schedule}.` : ''),
       picker ? picker.node : null,
-      h('div', { class: 'row' },
-        h('button', { type: 'button', onclick: () => runTool(tool, true, chosen()) }, 'Dry run'),
-        h('button', { type: 'button', class: 'ghost', onclick: () => runTool(tool, false, chosen()) }, 'Run and open PR')),
-      h('p', { class: 'small muted' }, 'Dry run: shows what it would do; nothing changes. Run and open PR: the same run, then a pull request you look over and merge in Review.')),
+      tool.reportOnly
+        ? h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => runTool(tool, true) }, 'Run check'))
+        : h('div', { class: 'row' },
+            h('button', { type: 'button', onclick: () => runTool(tool, true, chosen()) }, 'Dry run'),
+            h('button', { type: 'button', class: 'ghost', onclick: () => runTool(tool, false, chosen()) }, 'Run and open PR')),
+      h('p', { class: 'small muted' }, tool.reportOnly
+        ? 'It only reports. Each Fix button opens the page that fixes it (most fixes are pull requests); after you merge one, it checks again by itself.'
+        : 'Dry run: shows what it would do; nothing changes. Run and open PR: the same run, then a pull request you look over and merge in Review.')),
     tool.settings ? tool.settings(tool) : null,
     live,
   );
@@ -404,7 +438,7 @@ async function refreshToolLive(tool, live, hash) {
   ]);
   if (currentHash !== hash || !live.isConnected) return;
   const list = index || [];
-  const rows = mergeRuns(list, runs.workflow_runs);
+  const rows = mergeRuns(list, runs.workflow_runs, tool);
   const started = state.started?.toolId === tool.id && Date.now() - state.started.at < 120000 ? state.started : null;
   if (started && rows.some((row) => row.run && row.run.id > started.afterId)) state.started = null;
   else if (started) rows.unshift({ id: 'starting', startedAt: new Date(started.at).toISOString(), kind: started.kind, mode: started.mode, active: true, starting: true });
@@ -457,10 +491,10 @@ async function refreshToolLive(tool, live, hash) {
 }
 
 /** GitHub runs and saved reports, joined by run id, newest first. */
-function mergeRuns(index, runs) {
+function mergeRuns(index, runs, tool) {
   const rows = new Map();
   for (const entry of index) {
-    rows.set(String(entry.runId), { id: String(entry.runId), startedAt: entry.startedAt, report: entry, kind: entry.dryRun ? 'dry run' : 'pull request run', mode: entry.mode || null, active: false });
+    rows.set(String(entry.runId), { id: String(entry.runId), startedAt: entry.startedAt, report: entry, kind: tool?.reportOnly ? 'check' : entry.dryRun ? 'dry run' : 'pull request run', mode: entry.mode || null, active: false });
   }
   for (const run of runs) {
     const id = String(run.id);
@@ -504,13 +538,13 @@ function runList(tool, rows) {
     return h('span', { class: 'muted' }, 'No report');
   };
   return h('div', { class: 'table-wrap' }, h('table', {},
-    h('thead', {}, h('tr', {}, ...['Started', 'Kind', 'Result', 'Guard', ''].map((title) => h('th', {}, title)))),
+    h('thead', {}, h('tr', {}, ...['Started', 'Kind', 'Result', tool.reportOnly ? '' : 'Guard', ''].map((title) => h('th', {}, title)))),
     h('tbody', {}, rows.map((row) =>
       h('tr', { class: row.report ? 'clickable' : '', onclick: row.report ? () => showTab(`tools/${tool.id}/run/${row.id}`) : null },
         h('td', { class: 'small' }, when(row.startedAt)),
         h('td', {}, row.kind === 'dry run' ? pill('dry run') : row.kind === 'pull request run' ? pill('PR', 'ok') : pill(row.kind), row.mode ? h('div', { class: 'small muted' }, modeName(row.mode)) : null),
         h('td', {}, result(row)),
-        h('td', {}, row.report ? guardPill(row.report.guard) : ''),
+        h('td', {}, row.report && !tool.reportOnly ? guardPill(row.report.guard) : ''),
         h('td', {}, row.run ? rowLink('Log', row.run.html_url) : row.report?.runUrl ? rowLink('Log', row.report.runUrl) : ''))))));
 }
 
@@ -574,8 +608,8 @@ function runSummary(tool, report, ctx = {}) {
   const runFailed = ctx.run?.status === 'completed' && ctx.run.conclusion !== 'success';
   const box = h('div', { class: 'summary stack' },
     h('div', { class: 'row small' },
-      ctx.review ? null : pill(`${report.options?.mode ? `${modeName(report.options.mode)} · ` : ''}${report.dryRun ? 'Dry run' : 'Pull request run'}`, report.dryRun ? '' : 'ok'),
-      guardPill(guard),
+      ctx.review ? null : isReportOnly(report) ? pill('Check') : pill(`${report.options?.mode ? `${modeName(report.options.mode)} · ` : ''}${report.dryRun ? 'Dry run' : 'Pull request run'}`, report.dryRun ? '' : 'ok'),
+      isReportOnly(report) ? null : guardPill(guard),
       errors.length ? pill(plural(errors.length, 'error'), 'warn') : pill('no errors', 'ok'),
       h('span', { class: 'muted' }, `${ctx.review ? 'Run ' : ''}${when(report.startedAt)}${duration(report) ? ` · took ${duration(report)}` : ''}`)),
     h('p', { class: 'headline' }, explained.headline));
@@ -585,12 +619,12 @@ function runSummary(tool, report, ctx = {}) {
     box.append(h('p', { class: outcome.kind }, outcome.text));
   }
   const check = [
-    ...(errors.length ? [`${plural(errors.length, 'error')} while reading the sources, so this run may have missed some. See Errors in the full report.`] : []),
+    ...(errors.length ? [`${plural(errors.length, 'error')} while ${isReportOnly(report) ? 'checking' : 'reading the sources'}, so this run may have missed some. See Errors in the full report.`] : []),
     ...explained.check,
   ];
   if (check.length) {
     box.append(h('div', { class: 'to-check' },
-      h('strong', {}, ctx.review ? 'Check before merging' : 'Worth checking'),
+      h('strong', {}, ctx.review ? 'Check before merging' : tool.reportOnly ? 'To fix' : 'Worth checking'),
       h('ul', {}, check.map((line) => h('li', {}, line)))));
   }
   if (explained.info?.length) box.append(h('ul', { class: 'info small muted' }, explained.info.map((line) => h('li', {}, line))));
@@ -607,6 +641,9 @@ function runSummary(tool, report, ctx = {}) {
 
 /** What became of the run's results: dry run, pull request (and its state), or blocked. */
 function outcomeLine(report, explained, ctx, runFailed) {
+  if (isReportOnly(report)) {
+    return runFailed ? { kind: 'error', text: 'The run failed; the log says why.' } : { kind: 'muted', text: 'Report only: nothing was changed.' };
+  }
   const guard = report.guard?.outcome;
   const where = ctx.compact ? 'in the full report' : 'below';
   if (guard === 'failure') {
@@ -629,6 +666,12 @@ function outcomeLine(report, explained, ctx, runFailed) {
 
 function nextStep(tool, report, explained, ctx, runFailed) {
   const logUrl = ctx.run?.html_url || report.runUrl;
+  if (tool.reportOnly && !runFailed) {
+    if (!explained.found) return h('p', { class: 'small muted' }, 'Nothing to do.');
+    return h('p', { class: 'small' }, explained.check.length
+      ? `Next: start with what’s to fix${ctx.compact ? ' (Full report)' : ' (below)'}. Each Fix opens the page that fixes it; after you merge a fix, the Data Doctor checks again by itself.`
+      : `Next: nothing is wrong. Look through the lists worth a look${ctx.compact ? ' in the Full report' : ' below'} when you have time.`);
+  }
   if (report.guard?.outcome === 'failure' || runFailed) {
     return logUrl ? h('div', { class: 'row next' }, h('span', { class: 'small' }, 'Next: open the log to see why.'), link('Open the log', logUrl)) : null;
   }
@@ -792,6 +835,14 @@ function addedList(items, prBranch) {
 function sectionBody(key, items) {
   const first = items[0];
   const text = (...parts) => parts.filter(Boolean).join(' ').toLowerCase();
+  // Data Doctor findings: what's wrong, and a button to the page that fixes it.
+  if (first && 'detail' in first && 'fix' in first) {
+    return bigTable(['amiibo', 'Problem', ''], items.map((item) => ({
+      text: text(item.name, item.id, item.detail),
+      cells: [item.id ? amiiboCell(item) : h('strong', {}, item.name), h('span', { class: 'small' }, item.detail),
+        item.fix ? h('button', { type: 'button', class: 'ghost small', onclick: () => showTab(item.fix) }, 'Fix') : ''],
+    })));
+  }
   // Link Tool lists.
   const linkCell = (url) => (url ? link(url.length > 70 ? `${url.slice(0, 67)}…` : url, url) : h('span', { class: 'muted' }, 'none'));
   if (key === 'statusChanges') {
@@ -913,6 +964,7 @@ function reportSections(tool, report, prBranch, { omit = [] } = {}) {
 /** One line of text for any report item (new amiibo, change, disagreement, …). */
 function itemText(item) {
   if (typeof item === 'string') return item;
+  if ('detail' in item && 'fix' in item) return `${item.name}${item.id ? ` | ${item.id}` : ''} | ${item.detail}`;
   if (item.from !== undefined && item.to !== undefined && item.field) return `${item.name} | ${item.id} | ${item.field}: ${item.from ?? '(empty)'} → ${item.to} | ${item.source}${item.why ? `; ${item.why}` : ''}`;
   if (item.from && item.to) return `${item.name}: ${item.from} → ${item.to}`;
   if (item.ours !== undefined) return `${item.name} | ${item.id} | ${item.field}: ours ${item.ours}, ${item.source} says ${item.theirs}${item.url ? ` | ${item.url}` : ''}`;
@@ -927,7 +979,7 @@ function reportToText(tool, report) {
   const lines = [
     `${tool.title} run ${report.runId}`,
     `Started: ${report.startedAt}  Finished: ${report.finishedAt || '?'}`,
-    `Kind: ${report.dryRun ? 'dry run' : 'pull request run'}  Guard: ${report.guard?.outcome || '?'}${report.options ? `  Options: ${Object.entries(report.options).map(([key, value]) => `${key}=${value}`).join(', ')}` : ''}`,
+    `Kind: ${reportKind(report)}  Guard: ${report.guard?.outcome || '?'}${report.options ? `  Options: ${Object.entries(report.options).map(([key, value]) => `${key}=${value}`).join(', ')}` : ''}`,
     report.runUrl ? `Log: ${report.runUrl}` : '',
     '',
     `RESULT: ${explained.headline}`,

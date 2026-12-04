@@ -12,7 +12,7 @@ const names = [
   'parseStoreUrl', 'isStoreUrl', 'checkAffiliateUrl', 'RETAILER_HOSTS', 'affiliateProblem',
   'valueKey', 'valueCounts', 'otherSpellings', 'LOCKED_TYPE',
   'modeName', 'modeHolds', 'prMode', 'DATA_MODES', 'LINK_MODES',
-  'toolBrief', 'linkBrief', 'explainTool', 'explainLinks',
+  'toolBrief', 'linkBrief', 'explainTool', 'explainLinks', 'doctorBrief', 'explainDoctor', 'DOCTOR_SECTIONS',
   'plural', 'joinAnd', 'someNames', 'contrastRatio', 'bannerTextColor',
 ];
 const context = vm.createContext({ URL, URLSearchParams });
@@ -75,6 +75,24 @@ test('run summaries in words', () => {
   assert.match(links.check.join(' '), /now broken/);
   assert.equal(lib.joinAnd(['a', 'b', 'c']), 'a, b and c');
   assert.equal(lib.someNames(['a', 'b', 'c', 'd'], 2), 'a, b and 2 more');
+});
+
+test('Data Doctor: to fix vs to check, in words', () => {
+  assert.equal(lib.doctorBrief({}), 'All clear');
+  assert.equal(lib.doctorBrief({ duplicates: 1, spellings: 2, guessed: 39, tempIds: 20 }), '3 to fix, 59 to check');
+  assert.equal(lib.doctorBrief({ duplicates: 0, guessed: 1 }), 'Nothing to fix, 1 to check');
+  const finding = (name) => ({ name, id: null, detail: 'x', fix: null });
+  const report = { sections: { duplicates: [finding('Rudy')], spellings: [], guessed: [finding('Diana'), finding('Rudy')], tempIds: [finding('Diana')] } };
+  const explained = plain(lib.explainDoctor(report));
+  assert.equal(explained.headline, '1 problem to fix, 3 things worth a look.');
+  assert.deepEqual(explained.check, ['Same amiibo twice: Rudy']);
+  assert.deepEqual(explained.info, ['Guessed values nobody checked: 2', 'Temporary ids: 1']);
+  assert.equal(lib.explainDoctor({ sections: {} }).found, false);
+  assert.match(lib.explainDoctor({ sections: { tempIds: [finding('Diana')] } }).headline, /^Nothing to fix\. 1 thing worth a look\.$/);
+  // Every list has a level, and the fix lists come first (the report shows them in this order).
+  const levels = Object.values(lib.DOCTOR_SECTIONS).map((meta) => meta.level);
+  assert.ok(levels.every((level) => level === 'fix' || level === 'check'));
+  assert.equal(levels.lastIndexOf('fix') < levels.indexOf('check'), true);
 });
 
 test('banner text colour follows contrast (white, or the app’s near-black)', () => {

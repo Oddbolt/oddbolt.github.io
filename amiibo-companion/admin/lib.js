@@ -72,6 +72,65 @@ function explainLinks(report) {
   return { found: found.length > 0, headline: found.length ? `${joinAnd(found).replace(/^./, (c) => c.toUpperCase())}.` : 'Nothing to change.', check, info };
 }
 
+/**
+ * The Data Doctor's lists, in report order. `level`: fix = something wrong in the data;
+ * check = worth a look, often fine. Check lists are folded on the report page.
+ */
+const DOCTOR_SECTIONS = {
+  duplicates: { level: 'fix', title: 'Same amiibo twice', help: 'A temporary id released together with an amiibo of the same name, series and type: probably one amiibo added twice (a tool missed the match). Remove the extra one; keep the one with the real id.' },
+  spellings: { level: 'fix', title: 'One value, several spellings', help: 'The same series, character or type written two ways, so the app lists it twice. Fix opens the rarer spelling in Values: merge it into the other.' },
+  renamesLeft: { level: 'fix', title: 'Renames not applied yet', help: 'You renamed a value, but some amiibo still have the old spelling. Usually the rename’s pull request isn’t merged yet (see Review).' },
+  impossibleDates: { level: 'fix', title: 'Impossible dates', help: 'Before the first amiibo (November 2014) or more than two years away: almost always a typo.' },
+  text: { level: 'fix', title: 'Stray spaces and characters', help: 'Spaces at the ends, double or invisible spaces, long dashes: they make one value look like two.' },
+  missingPictures: { level: 'fix', title: 'Missing or unreadable pictures', help: 'The amiibo points at a picture file that isn’t there or isn’t a working WebP. The app falls back to the backup URL, if any.' },
+  linkIssues: { level: 'fix', title: 'Store link problems', help: 'Links for amiibo that aren’t in the catalogue, links still filed under an old temporary id, and broken links the app hides.' },
+  guessed: { level: 'check', fold: true, title: 'Guessed values nobody checked', help: 'A tool guessed these (no source said). Most are right. Open each one: edit it, or press “Guessed values look right” so the tools treat them as yours.' },
+  sameName: { level: 'check', fold: true, title: 'Different amiibo, same name', help: 'Two real amiibo (different chips) with the same name, series and type, released together, like the two M. Bison cards in Street Fighter 6 Series 2. Collectors can’t tell them apart in the app; a name that says which one helps.' },
+  crossSpellings: { level: 'check', fold: true, title: 'Series spelled differently in the two series fields', help: 'The amiibo series and the game series use different spellings for the same thing. Fine if it’s on purpose (AmiiboAPI does this a lot).' },
+  tempIds: { level: 'check', fold: true, title: 'Temporary ids', help: 'Released amiibo with a temporary id, longest waiting first. eBrowse swaps in the real id once AmiiboAPI has it; you can also set it from the figure’s NFC chip.' },
+  placeholders: { level: 'check', fold: true, title: 'No picture yet', help: 'They show our icon. A Refresh existing run (eBrowse or AC Scan) fills pictures; or add an image URL in Catalogue.' },
+  pictureQuality: { level: 'check', fold: true, title: 'Pictures worth a look', help: 'Figures whose picture has no transparency (probably still on a white background) or is very small.' },
+  noDates: { level: 'check', fold: true, title: 'No release date', help: 'No date in any region. Announced amiibo usually get one within weeks.' },
+  orphanPictures: { level: 'check', fold: true, title: 'Picture files nothing uses', help: 'Published with the others but no amiibo points at them. Delete them from images/amiibo in the data repository.' },
+};
+
+/** How many Data Doctor findings are to fix and how many to check. */
+function doctorCounts(counts) {
+  let fix = 0;
+  let check = 0;
+  for (const [key, count] of Object.entries(counts || {})) {
+    if (DOCTOR_SECTIONS[key]?.level === 'fix') fix += count;
+    else if (DOCTOR_SECTIONS[key]?.level === 'check') check += count;
+  }
+  return { fix, check };
+}
+
+/** "2 to fix, 70 to check": the one-line result of a Data Doctor run. */
+function doctorBrief(counts) {
+  const { fix, check } = doctorCounts(counts);
+  if (!fix && !check) return 'All clear';
+  return `${fix ? `${fix} to fix` : 'Nothing to fix'}, ${check} to check`;
+}
+
+/** A Data Doctor run in plain words: what's wrong (to check before anything else), then the rest. */
+function explainDoctor(report) {
+  const sections = report.sections || {};
+  const counts = Object.fromEntries(Object.entries(sections).map(([key, list]) => [key, list.length]));
+  const { fix, check } = doctorCounts(counts);
+  const lines = (level) => Object.entries(DOCTOR_SECTIONS)
+    .filter(([key, meta]) => meta.level === level && sections[key]?.length)
+    .map(([key, meta]) => `${meta.title}: ${someNames(sections[key].map((item) => item.name), 3)}`);
+  const headline = !fix && !check
+    ? 'All clear: nothing wrong in the data.'
+    : fix
+      ? `${plural(fix, 'problem')} to fix${check ? `, ${check} ${check === 1 ? 'thing' : 'things'} worth a look` : ''}.`
+      : `Nothing to fix. ${check} ${check === 1 ? 'thing' : 'things'} worth a look.`;
+  const info = Object.entries(DOCTOR_SECTIONS)
+    .filter(([key, meta]) => meta.level === 'check' && sections[key]?.length)
+    .map(([key, meta]) => `${meta.title}: ${sections[key].length}`);
+  return { found: fix + check > 0, headline, check: lines('fix'), info };
+}
+
 /** "3 new amiibo, 12 changes": the one-line result of a data tool run. */
 function toolBrief(counts) {
   const parts = [
