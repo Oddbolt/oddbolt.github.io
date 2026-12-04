@@ -1,12 +1,12 @@
 name: Remote Admin tests
 
-# Checks Remote Admin's scripts parse and its pure helpers behave (_tests/), on every change.
+# Remote Admin's scripts parse, its pure helpers behave, and every page works in a real
+# browser against a fake GitHub (_tests/). Build and Deploy runs this first, so a broken
+# dashboard never goes live; pull requests (Dependabot's) run it too.
 on:
-  push:
-    branches: [main]
-    paths: ['amiibo-companion/admin/**', '_tests/**', '.github/workflows/admin-tests.yml']
   pull_request:
-    paths: ['amiibo-companion/admin/**', '_tests/**']
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,12 +14,24 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: _tests/package-lock.json
       - name: Scripts parse
         run: for file in amiibo-companion/admin/*.js; do node --check "$file"; done
-      - name: Unit tests
-        run: node --test _tests/*.test.mjs
+      - name: Install the test tools
+        working-directory: _tests
+        run: npm ci
+      - name: Unit and browser tests
+        working-directory: _tests
+        env:
+          # GitHub's Ubuntu runners come with Google Chrome; the tests drive it.
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npm test

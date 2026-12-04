@@ -1,0 +1,15 @@
+{
+  "name": "remote-admin-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests for Remote Admin (amiibo-companion/admin). Jekyll skips this folder.",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

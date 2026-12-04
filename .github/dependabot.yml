@@ -11,3 +11,13 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # Chirpy's self-hosted libraries and fonts (assets/lib).
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: monthly
+  # Remote Admin's test tools (_tests).
+  - package-ecosystem: npm
+    directory: /_tests
+    schedule:
+      interval: monthly

@@ -23,7 +23,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Remote Admin's tests first: a broken dashboard is never deployed.
+  tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/admin-tests.yml
+
   build:
+    needs: tests
     runs-on: ubuntu-latest
 
     steps:
@@ -31,9 +38,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          # submodules: true
-          # If using the 'assets' git submodule from Chirpy Starter, uncomment above
-          # (See: https://github.com/cotes2020/chirpy-starter/tree/main/assets)
+          # The self-hosted libraries and fonts (assets/lib, see assets.self_host in _config.yml).
+          submodules: true
+          persist-credentials: false
 
       - name: Setup Pages
         id: pages

@@ -142,7 +142,10 @@ comments:
 # Self-hosted static assets, optional › https://github.com/cotes2020/chirpy-static-assets
 assets:
   self_host:
-    enabled: # boolean, keep empty means false
+    # Libraries and fonts come from this site (assets/lib, a git submodule of
+    # cotes2020/chirpy-static-assets), not from a CDN: no outside scripts run on this
+    # origin, which Remote Admin shares.
+    enabled: true
     # specify the Jekyll environment, empty means both
     # only works if `assets.self_host.enabled` is 'true'
     env: # [development | production]
