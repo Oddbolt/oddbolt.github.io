@@ -359,3 +359,12 @@ h3.store-title { margin: 0; font-size: 16px; color: var(--text); text-transform:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* A title in a row with buttons (no extra space under it). */
+h2.flush { margin: 0; }
+/* Search box and its filter line up (both have the same top margin otherwise). */
+.row > .grow > input, .row > div > select { margin-top: 0; }
+
+/* A tool's name with who made it and its version under it. */
+.tool-title { display: inline-flex; flex-direction: column; gap: 1px; vertical-align: top; }
+.tool-meta { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }

@@ -36,22 +36,25 @@ async function showCatalogue(id, ...rest) {
       h('tr', { class: 'clickable', onclick: () => showTab(`catalogue/${encodeURIComponent(entry.id)}`, entry.id) },
         h('td', {}, amiiboImage(entry)),
         h('td', {}, h('strong', {}, entry.name), h('div', { class: 'small muted' }, `${entry.amiiboSeries} · ${entry.type}`)),
-        h('td', {}, h('code', {}, entry.id)),
         h('td', { class: 'small' }, REGIONS.map((r) => `${r.toUpperCase()} ${entry.release[r] || '—'}`).join('  ')),
+        h('td', {}, h('code', {}, entry.id)),
         h('td', {}, pill(entry.source)))));
   };
   search.addEventListener('input', render);
   filter.addEventListener('change', render);
   view(
-    h('div', { class: 'card' },
-      h('div', { class: 'row' }, h('div', { class: 'grow' }, search), h('div', {}, filter)),
-      h('div', { class: 'row spread' }, count,
+    h('div', { class: 'card stack' },
+      // Title and actions on one line, then the search: the same layout as Links.
+      h('div', { class: 'row spread' },
+        h('h2', { class: 'flush' }, 'Catalogue'),
         h('div', { class: 'row' },
           h('button', { type: 'button', onclick: () => showTab('catalogue/new', 'new') }, 'Add amiibo'),
           h('button', { type: 'button', class: 'ghost', onclick: () => showTab('catalogue/values') }, 'Values (series, type…)'),
-          h('button', { type: 'button', class: 'ghost', onclick: async () => { state.catalogue = null; showTab('catalogue'); } }, 'Reload')))),
+          h('button', { type: 'button', class: 'ghost', onclick: async () => { state.catalogue = null; showTab('catalogue'); } }, 'Reload'))),
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, search), h('div', {}, filter)),
+      count),
     h('div', { class: 'card table-wrap' }, h('table', { class: 'list-table' },
-      h('thead', {}, h('tr', {}, ...['Picture', 'amiibo', 'ID', 'Release dates', 'Source'].map((title) => h('th', {}, title)))),
+      h('thead', {}, h('tr', {}, ...['Picture', 'amiibo', 'Release dates', 'ID', 'Source'].map((title) => h('th', {}, title)))),
       body)),
   );
   render();

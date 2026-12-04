@@ -42,13 +42,16 @@ const LINK_SECTIONS = {
  * that are only for information, and `key` to compare a run with the one before it
  * (`compare` lists which). `brief(counts)` is the one-line result for run lists;
  * `explain(report)` gives the headline and what to check. `image`: a picture of its own
- * (tools/<id>.webp), else `icon`: toolIcon().
+ * (tools/<id>.webp|svg), else `icon`: toolIcon(). `source` (who made it) and `version` are
+ * shown with its name, so tools from others are easy to tell apart.
  */
 const TOOLS = [
   {
     id: 'ebrowse',
     name: 'eBrowse',
     title: 'eBrowse Tool (3rd-party source amiibo data)',
+    source: 'Unknown',
+    version: '1.0.0',
     // Your picture for it (the owner's choice, Nov 29, 2026).
     image: 'tools/ebrowse.webp',
     description: 'Reads AmiiboAPI and amiibo life, never Nintendo’s sites. Find new adds amiibo we don’t have yet (and real ids); Refresh existing fills empty fields and pictures, replaces guesses and fixes release dates both sources agree on. Never touches your edits.',
@@ -67,6 +70,8 @@ const TOOLS = [
     id: 'acscan',
     name: 'AC Scan',
     title: 'AC Scan Tool',
+    source: 'Oddbolt',
+    version: '1.0.0',
     icon: 'scan',
     description: 'Our own reader of Nintendo’s sites (US and Europe), with pictures cut out of their white background. Find new adds amiibo Nintendo lists that we don’t have (temporary ids); Refresh existing fills empty fields and pictures and replaces guesses. Dates we have stay (Nintendo’s pages are often a day early or show a re-release); differences are listed. Never touches your edits.',
     workflow: 'acscan.yml',
@@ -84,7 +89,10 @@ const TOOLS = [
     id: 'linktool',
     name: 'Link Tool',
     title: 'Link Tool',
-    icon: 'link',
+    source: 'Oddbolt',
+    version: '1.0.0',
+    // A green cap with a chain-link badge (the owner's idea, Nov 29, 2026).
+    image: 'tools/linktool.svg',
     description: 'Keeps the store links in shape. Check links loads every store page once (affiliate links are checked without opening them); Find links looks amiibo up through each store’s official API; Tag links fills empty affiliate links from your settings. Never replaces a working link or one you set.',
     workflow: 'link-tool.yml',
     reports: true,
@@ -105,6 +113,7 @@ const TOOLS = [
     id: 'publish',
     name: 'Publish',
     title: 'Publish',
+    source: 'Built in',
     description: 'Checks the data and puts it online for the app. Runs by itself after every merge.',
     workflow: 'publish.yml',
     schedule: 'Runs after every change',
@@ -119,9 +128,9 @@ const REGIONS = ['na', 'eu', 'jp', 'au'];
 const RAYS = [[218, 'red'], [180, 'lime'], [142, 'blue'], [-38, 'green'], [0, 'yellow'], [38, 'grey']];
 
 /**
- * A data tool's icon: the app mark's rays around a picture of what the tool does, instead
- * of the figure. "globe" = eBrowse (browses the web's amiibo databases), "scan" = AC Scan
- * (a magnifier: it reads Nintendo's own pages).
+ * A ray icon for a tool without a picture of its own: the app mark's rays around a glyph of
+ * what the tool does, instead of the figure: "scan" (a magnifier: AC Scan), "globe" or
+ * "link" (a chain link), free for other tools.
  */
 function toolIcon(kind, size = 28) {
   const rays = RAYS.map(([angle, color]) => svg('polygon', {
@@ -146,7 +155,6 @@ function toolIcon(kind, size = 28) {
   return svg('svg', { class: 'tool-icon', viewBox: '202 202 620 620', width: size, height: size, 'aria-hidden': 'true' }, ...rays, centre);
 }
 
-/** A tool's title with its icon (data tools only). */
 /** A store's logo (stores/<id>.png, the app's own); nothing for a store without one. */
 const STORE_LOGOS = new Set(['amazon', 'bestbuy', 'walmart']);
 function storeLogo(retailer, size = 22) {
@@ -160,8 +168,15 @@ function toolMark(tool, size = 28) {
   return tool?.icon ? toolIcon(tool.icon, size) : null;
 }
 
+/** "By Oddbolt · v1.0.0": who made a tool and which version. */
+function toolMeta(tool) {
+  const parts = [tool.source ? `By ${tool.source}` : '', tool.version ? `v${tool.version}` : ''].filter(Boolean);
+  return parts.length ? h('span', { class: 'tool-meta' }, parts.join(' · ')) : null;
+}
+
 function toolHeading(tool, tag = 'h2') {
-  return h(tag, { class: toolMark(tool) ? 'tool-heading' : '' }, toolMark(tool), tool.title);
+  const meta = toolMeta(tool);
+  return h(tag, { class: toolMark(tool) ? 'tool-heading' : '' }, toolMark(tool), meta ? h('span', { class: 'tool-title' }, tool.title, meta) : tool.title);
 }
 
 const stat = (label, value, note) =>
