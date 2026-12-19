@@ -36,6 +36,37 @@ const ALL_MODES = [...DATA_MODES, ...LINK_MODES, ...SCHEDULED_MODES];
 const modeName = (value) => ALL_MODES.find((mode) => mode.value === value)?.label || value;
 const modeHolds = (tool, value) => [...(tool.modes || []), ...SCHEDULED_MODES].find((mode) => mode.value === value)?.holds || [];
 
+/**
+ * Which sources a data tool can read (its workflow's `sources` input; eBrowse only). `holds`:
+ * what a run reads. A pull request run rebuilds the tool's pull request, so a narrower run
+ * would drop what the other source found; the dashboard says so. Pull request and run titles
+ * end with the label in brackets unless the run read every source.
+ */
+const EBROWSE_SOURCES = [
+  { value: 'all', label: 'All sources', help: 'AmiiboAPI and amiibo life.', holds: ['AmiiboAPI', 'amiibo life'] },
+  { value: 'amiiboapi', label: 'AmiiboAPI only', help: 'Real ids, dates and pictures from AmiiboAPI. Release dates aren’t corrected (that needs both sources to agree).', holds: ['AmiiboAPI'] },
+  { value: 'amiibo-life', label: 'amiibo life only', help: 'Newer figures and pictures from amiibo life. New amiibo get temporary ids (only AmiiboAPI has real ones) and release dates aren’t corrected.', holds: ['amiibo life'] },
+];
+const findSources = (tool, value) => tool?.sources?.find((source) => source.value === (value || 'all')) || null;
+/** "AmiiboAPI only"; '' for a tool without the choice. */
+const sourcesName = (tool, value) => findSources(tool, value)?.label || '';
+/** True when a run read fewer than every source (worth showing next to its mode). */
+const narrowSources = (tool, value) => Boolean(tool?.sources && value && value !== 'all');
+/** The sources a run with `was` read that a run with `now` wouldn't: [] when nothing is lost. */
+function sourcesLost(tool, was, now) {
+  const holds = (value) => findSources(tool, value)?.holds || [];
+  return holds(was).filter((name) => !holds(now).includes(name));
+}
+/** "Find new dry run (AmiiboAPI only)": a run's mode, kind and, when it read only one, its sources. */
+function runKindLabel(tool, mode, sources, kind) {
+  const words = [mode ? modeName(mode) : '', kind || ''].filter(Boolean).join(' ');
+  return narrowSources(tool, sources) ? `${words} (${sourcesName(tool, sources)})` : words;
+}
+/** The sources a pull request or run title names ("eBrowse: Find new (AmiiboAPI only)"); 'all' when it names none. */
+function titleSources(tool, title) {
+  return tool?.sources?.find((source) => source.value !== 'all' && (title || '').includes(`(${source.label})`))?.value || 'all';
+}
+
 /** "2 status changes, 3 new links": the one-line result of a Link Tool run. */
 function linkBrief(counts) {
   const parts = [
@@ -158,7 +189,9 @@ function someNames(names, max = 5) {
 
 /** The mode a tool's pull request was made in, from its title ("eBrowse: Full sweep"). */
 function prMode(pr) {
-  return ALL_MODES.find((mode) => (pr?.title || '').endsWith(mode.label))?.value || null;
+  // A run that read one source adds it in brackets: "eBrowse: Find new (AmiiboAPI only)".
+  const title = (pr?.title || '').replace(/ \([^()]*\)$/, '');
+  return ALL_MODES.find((mode) => title.endsWith(mode.label))?.value || null;
 }
 
 // What each kind of guess in a Find new report is about, most important first.

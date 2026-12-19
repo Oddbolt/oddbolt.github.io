@@ -12,6 +12,7 @@ const names = [
   'parseStoreUrl', 'isStoreUrl', 'checkAffiliateUrl', 'RETAILER_HOSTS', 'affiliateProblem',
   'valueKey', 'valueCounts', 'otherSpellings', 'LOCKED_TYPE',
   'modeName', 'modeHolds', 'prMode', 'DATA_MODES', 'LINK_MODES',
+  'EBROWSE_SOURCES', 'sourcesName', 'narrowSources', 'sourcesLost', 'titleSources', 'runKindLabel',
   'toolBrief', 'linkBrief', 'explainTool', 'explainLinks', 'doctorBrief', 'explainDoctor', 'DOCTOR_SECTIONS',
   'plural', 'joinAnd', 'someNames', 'contrastRatio', 'bannerTextColor',
 ];
@@ -61,6 +62,29 @@ test('modes: names, what a pull request holds, the mode in a title', () => {
   assert.equal(lib.prMode({ title: 'eBrowse: Full sweep' }), 'full');
   assert.equal(lib.prMode({ title: 'Link Tool: Check links' }), 'check');
   assert.equal(lib.prMode({ title: 'Add Mario' }), null);
+  assert.equal(lib.prMode({ title: 'eBrowse: Find new (AmiiboAPI only)' }), 'new');
+});
+
+test('eBrowse sources: names, titles, what a narrower run drops', () => {
+  const ebrowse = { modes: lib.DATA_MODES, sources: lib.EBROWSE_SOURCES };
+  const acscan = { modes: lib.DATA_MODES };
+  assert.equal(lib.sourcesName(ebrowse, 'amiibo-life'), 'amiibo life only');
+  assert.equal(lib.sourcesName(ebrowse, null), 'All sources');
+  assert.equal(lib.sourcesName(acscan, 'amiiboapi'), '');
+  assert.equal(lib.narrowSources(ebrowse, 'amiiboapi'), true);
+  assert.equal(lib.narrowSources(ebrowse, 'all'), false);
+  assert.equal(lib.narrowSources(acscan, 'amiiboapi'), false);
+  assert.equal(lib.titleSources(ebrowse, 'eBrowse: Refresh existing (amiibo life only)'), 'amiibo-life');
+  assert.equal(lib.titleSources(ebrowse, 'eBrowse: Full sweep'), 'all');
+  assert.equal(lib.titleSources(ebrowse, 'eBrowse Find new dry run (AmiiboAPI only)'), 'amiiboapi');
+  assert.deepEqual(plain(lib.sourcesLost(ebrowse, 'all', 'amiiboapi')), ['amiibo life']);
+  assert.deepEqual(plain(lib.sourcesLost(ebrowse, 'amiiboapi', 'all')), []);
+  assert.deepEqual(plain(lib.sourcesLost(ebrowse, 'amiiboapi', 'amiibo-life')), ['AmiiboAPI']);
+  assert.deepEqual(plain(lib.sourcesLost(ebrowse, null, null)), []);
+  assert.equal(lib.runKindLabel(ebrowse, 'new', 'amiiboapi', 'dry run'), 'Find new dry run (AmiiboAPI only)');
+  assert.equal(lib.runKindLabel(ebrowse, 'full', 'all', 'pull request run'), 'Full sweep pull request run');
+  assert.equal(lib.runKindLabel(ebrowse, 'update', 'amiibo-life', ''), 'Refresh existing (amiibo life only)');
+  assert.equal(lib.runKindLabel(acscan, 'new', 'amiiboapi', 'run'), 'Find new run');
 });
 
 test('run summaries in words', () => {

@@ -98,7 +98,7 @@ export const reports = {
     disagreements: [{ name: 'Mario', id: '0000000000340102', field: 'release.na', ours: '2015-03-20', theirs: '2015-03-19', source: 'amiibo life', url: 'https://example.com/c' }],
     unmatched: [{ name: 'Some Pack', series: 'Kirby', releaseDate: null, reason: 'amiibo life: add by hand (no series)', url: 'https://example.com/d' }],
     skipped: [],
-  }, { dryRun: false, options: { mode: 'full' } }),
+  }, { dryRun: false, options: { mode: 'full', sources: 'all' } }),
   linktool: report('linktool', '900002', {
     statusChanges: [{ amiiboId: 'ob-2026-0001', name: 'Star Kirby', retailer: 'Walmart', which: 'direct', url: 'https://www.walmart.com/ip/123456789', from: 'ok', to: 'suspect' }],
     found: [],
@@ -115,13 +115,15 @@ export const reports = {
   }, { guard: { outcome: 'skipped', report: '' } }),
 };
 
-export const indexFor = (r) => [{ runId: r.runId, startedAt: r.startedAt, dryRun: r.dryRun, mode: r.options?.mode ?? null, counts: Object.fromEntries(Object.entries(r.sections).map(([k, v]) => [k, v.length])), errors: 0, guard: r.guard.outcome }];
+export const indexFor = (r) => [{ runId: r.runId, startedAt: r.startedAt, dryRun: r.dryRun, mode: r.options?.mode ?? null, sources: r.options?.sources ?? null, counts: Object.fromEntries(Object.entries(r.sections).map(([k, v]) => [k, v.length])), errors: 0, guard: r.guard.outcome }];
 
 const run = (id, name, file, title) => ({ id: Number(id), name, display_title: title, status: 'completed', conclusion: 'success', created_at: '2026-12-02T10:00:00Z', run_started_at: '2026-12-02T10:00:00Z', html_url: 'https://github.com/example/run', path: `.github/workflows/${file}` });
 export const runs = [
   run('900003', 'Data Doctor', 'data-doctor.yml', 'Data Doctor'),
   run('900002', 'Link Tool', 'link-tool.yml', 'Link Tool Check links dry run'),
   run('900001', 'eBrowse', 'ebrowse.yml', 'eBrowse Full sweep pull request run'),
+  // A run that read one source and saved no report yet: its title says which source.
+  run('899999', 'eBrowse', 'ebrowse.yml', 'eBrowse Find new dry run (amiibo life only)'),
 ];
 
 export const pr = {

@@ -54,10 +54,12 @@ const TOOLS = [
     version: '1.0.0',
     // Your picture for it (the owner's choice, Nov 29, 2026).
     image: 'tools/ebrowse.webp',
-    description: 'Reads AmiiboAPI and amiibo life, never Nintendo’s sites. Find new adds amiibo we don’t have yet (and real ids); Refresh existing fills empty fields and pictures, replaces guesses and fixes release dates both sources agree on. Never touches your edits.',
+    description: 'Reads AmiiboAPI and amiibo life (both, or the one you pick), never Nintendo’s sites. Find new adds amiibo we don’t have yet (and real ids); Refresh existing fills empty fields and pictures, replaces guesses and fixes release dates both sources agree on. Never touches your edits.',
     workflow: 'ebrowse.yml',
     reports: true,
     modes: DATA_MODES,
+    // The workflow's `sources` input: both, or one of them (the weekly run reads both).
+    sources: EBROWSE_SOURCES,
     branch: 'ebrowse/update',
     schedule: 'Find new runs Tuesdays',
     main: 'added',
@@ -275,7 +277,7 @@ async function showHome() {
     const lastLine = running
       ? `Running now (${runKind(run, null)}, started ${when(run.run_started_at || run.created_at)})`
       : report
-        ? `Last run, ${reportKind(report)} (${when(report.startedAt)}): ${tool.brief(reportCounts(report))}${report.guard?.outcome === 'failure' ? ' · Guard blocked it' : ''}`
+        ? `Last run, ${reportKind(report, tool)} (${when(report.startedAt)}): ${tool.brief(reportCounts(report))}${report.guard?.outcome === 'failure' ? ' · Guard blocked it' : ''}`
         : run ? `Last run ${when(run.created_at)}` : 'Not run yet';
     return h('div', { class: `card tool${tool.planned ? ' planned' : ''}` },
       h('div', { class: 'row spread' }, toolHeading(tool), tool.planned ? pill('planned') : runPill(run)),
@@ -322,11 +324,20 @@ function modePicker(name, modes, initial = modes[0].value) {
   return { node, value: () => inputs.find((input) => input.checked)?.value || initial, inputs };
 }
 
-/** "Full sweep dry run": a report's mode and kind. */
-function reportKind(report) {
+/** The sources as a dropdown, with a line on what the chosen one means. `value()` is the chosen one. */
+function sourcePicker(sources, initial = 'all') {
+  const select = h('select', {}, sources.map((source) => h('option', { value: source.value, selected: source.value === initial }, source.label)));
+  const help = h('span', { class: 'source-help' });
+  const explain = () => (help.textContent = sources.find((source) => source.value === select.value)?.help || '');
+  select.addEventListener('change', explain);
+  explain();
+  return { node: h('label', { class: 'sources' }, 'Sources', select, help), value: () => select.value || initial, inputs: [select] };
+}
+
+/** "Full sweep dry run (AmiiboAPI only)": a report's mode, kind and sources. */
+function reportKind(report, tool) {
   if (isReportOnly(report)) return 'check';
-  const kind = report.dryRun ? 'dry run' : 'pull request run';
-  return report.options?.mode ? `${modeName(report.options.mode)} ${kind}` : kind;
+  return runKindLabel(tool, report.options?.mode, report.options?.sources, report.dryRun ? 'dry run' : 'pull request run');
 }
 
 /**
@@ -342,6 +353,11 @@ async function runTool(tool, dryRun, options = {}) {
       : 'If it finds anything, it opens (or updates) its pull request for you to review. Nothing changes until you merge it.'
     : 'It runs on GitHub with its usual checks.'];
   const picker = tool.modes && !options.mode ? modePicker(`dialog-mode-${tool.id}`, tool.modes) : null;
+  // Sources: chosen on the tool's page or repeated from a report; picked here only when the
+  // mode is too (an older report without sources means all of them).
+  const sourceChooser = tool.sources && !options.mode && !options.sources ? sourcePicker(tool.sources) : null;
+  const sources = () => (sourceChooser ? sourceChooser.value() : options.sources || 'all');
+  if (sourceChooser) body.unshift(sourceChooser.node);
   if (picker) body.unshift(picker.node);
   // A pull request run rebuilds the tool's pull request: say what an open one would lose.
   const warning = h('div');
@@ -352,30 +368,38 @@ async function runTool(tool, dryRun, options = {}) {
       const mode = picker ? picker.value() : options.mode;
       const was = prMode(open);
       const lost = was ? modeHolds(tool, was).filter((what) => !modeHolds(tool, mode).includes(what)) : [];
-      warning.replaceChildren(lost.length
-        ? noticeBanner({ title: `Replaces pull request #${open.number} (${modeName(was)}).`, text: `A ${modeName(mode)} run rebuilds it, so its ${joinAnd(lost)} would be dropped. Run a Full sweep to keep both.` })
+      // A run that reads fewer sources than the open pull request's drops what the others found.
+      const wasSources = open && tool.sources ? titleSources(tool, open.title) : null;
+      const lostSources = wasSources ? sourcesLost(tool, wasSources, sources()) : [];
+      const dropped = [lost.length ? `its ${joinAnd(lost)}` : '', lostSources.length ? `what ${joinAnd(lostSources)} found` : ''].filter(Boolean);
+      const fix = lost.length && lostSources.length ? 'Run a Full sweep with All sources to keep everything.' : lost.length ? 'Run a Full sweep to keep both.' : 'Choose All sources to keep it.';
+      warning.replaceChildren(dropped.length
+        ? noticeBanner({
+            title: `Replaces pull request #${open.number} (${runKindLabel(tool, was, wasSources, '')}).`,
+            text: `A ${runKindLabel(tool, mode, sources(), 'run')} rebuilds it, so ${joinAnd(dropped)} would be dropped. ${fix}`,
+          })
         : open ? h('p', { class: 'small muted' }, `Updates pull request #${open.number}.`) : '');
     };
     update();
-    for (const input of picker?.inputs || []) input.addEventListener('change', update);
+    for (const input of [...(picker?.inputs || []), ...(sourceChooser?.inputs || [])]) input.addEventListener('change', update);
     body.push(warning);
   }
   const mode = () => (picker ? picker.value() : options.mode);
   const title = tool.reportOnly
     ? `Run ${tool.name}?`
     : tool.reports
-    ? `${tool.name}: ${dryRun ? 'dry run' : 'run and open a pull request'}${tool.modes && options.mode ? ` (${modeName(options.mode)})` : ''}?`
+    ? `${tool.name}: ${dryRun ? 'dry run' : 'run and open a pull request'}${tool.modes && options.mode ? ` (${modeName(options.mode)}${narrowSources(tool, options.sources) ? `, ${sourcesName(tool, options.sources)}` : ''})` : ''}?`
     : `Run ${tool.name}?`;
   if (!(await confirmDialog(title, body, 'Run'))) return;
   // Only the inputs the workflow has (an old report's options, like SNM's "nintendo", would be refused).
-  const inputs = tool.reports && !tool.reportOnly ? { dry_run: dryRun ? 'true' : 'false', ...(tool.modes ? { mode: mode() } : options) } : {};
+  const inputs = tool.reports && !tool.reportOnly ? { dry_run: dryRun ? 'true' : 'false', ...(tool.modes ? { mode: mode() } : options), ...(tool.sources ? { sources: sources() } : {}) } : {};
   try {
     // The newest run before this one: run ids only go up, so a higher one is the new run.
     const before = tool.reports ? await gh(repoPath(`/actions/workflows/${tool.workflow}/runs?per_page=1`)).catch(() => null) : null;
     await dispatch(tool.workflow, inputs);
     if (tool.reports) {
       // Its page shows the run as it starts, follows it and shows the result when it's done.
-      state.started = { toolId: tool.id, at: Date.now(), afterId: before?.workflow_runs?.[0]?.id ?? 0, kind: tool.reportOnly ? 'check' : dryRun ? 'dry run' : 'pull request run', mode: inputs.mode || null };
+      state.started = { toolId: tool.id, at: Date.now(), afterId: before?.workflow_runs?.[0]?.id ?? 0, kind: tool.reportOnly ? 'check' : dryRun ? 'dry run' : 'pull request run', mode: inputs.mode || null, sources: inputs.sources || null };
       toast(`${tool.name} started. This page follows it and shows the result when it’s done.`);
       showTab(`tools/${tool.id}`);
     } else {
@@ -401,13 +425,15 @@ async function showTools(toolId, kind, runId) {
   if (!tool || !tool.reports) return showTab('tools');
   if (kind === 'run' && runId) return showRun(tool, runId);
   const picker = tool.modes ? modePicker(`mode-${tool.id}`, tool.modes) : null;
-  const chosen = () => (picker ? { mode: picker.value() } : {});
+  const sourceChooser = tool.sources ? sourcePicker(tool.sources) : null;
+  const chosen = () => ({ ...(picker ? { mode: picker.value() } : {}), ...(sourceChooser ? { sources: sourceChooser.value() } : {}) });
   const live = h('div', {}, h('p', { class: 'muted' }, 'Loading…'));
   view(
     h('div', { class: 'card stack' },
       h('div', { class: 'row spread' }, toolHeading(tool), h('button', { type: 'button', class: 'ghost', onclick: () => showTab('tools') }, 'All tools')),
       h('p', { class: 'small muted' }, tool.description, tool.schedule ? ` ${tool.schedule}.` : ''),
       picker ? picker.node : null,
+      sourceChooser ? sourceChooser.node : null,
       tool.reportOnly
         ? h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => runTool(tool, true) }, 'Run check'))
         : h('div', { class: 'row' },
@@ -442,14 +468,14 @@ async function refreshToolLive(tool, live, hash) {
   const rows = mergeRuns(list, runs.workflow_runs, tool);
   const started = state.started?.toolId === tool.id && Date.now() - state.started.at < 120000 ? state.started : null;
   if (started && rows.some((row) => row.run && row.run.id > started.afterId)) state.started = null;
-  else if (started) rows.unshift({ id: 'starting', startedAt: new Date(started.at).toISOString(), kind: started.kind, mode: started.mode, active: true, starting: true });
+  else if (started) rows.unshift({ id: 'starting', startedAt: new Date(started.at).toISOString(), kind: started.kind, mode: started.mode, sources: started.sources, active: true, starting: true });
 
   // Say so when a run this page was following has finished.
   const watched = state.watching?.toolId === tool.id ? state.watching.ids : new Set();
   for (const row of rows) {
     if (!watched.has(row.id) || row.active) continue;
     const failed = row.run && row.run.conclusion !== 'success';
-    toast(`${tool.name} ${row.mode ? `${modeName(row.mode)} ` : ''}${row.kind} finished: ${row.report ? tool.brief(row.report.counts || {}) : failed ? 'it failed, see the log' : 'done'}.`, failed);
+    toast(`${tool.name} ${runKindLabel(tool, row.mode, row.sources, row.kind)} finished: ${row.report ? tool.brief(row.report.counts || {}) : failed ? 'it failed, see the log' : 'done'}.`, failed);
   }
   state.watching = { toolId: tool.id, ids: new Set(rows.filter((row) => row.active).map((row) => row.id)) };
 
@@ -495,7 +521,7 @@ async function refreshToolLive(tool, live, hash) {
 function mergeRuns(index, runs, tool) {
   const rows = new Map();
   for (const entry of index) {
-    rows.set(String(entry.runId), { id: String(entry.runId), startedAt: entry.startedAt, report: entry, kind: tool?.reportOnly ? 'check' : entry.dryRun ? 'dry run' : 'pull request run', mode: entry.mode || null, active: false });
+    rows.set(String(entry.runId), { id: String(entry.runId), startedAt: entry.startedAt, report: entry, kind: tool?.reportOnly ? 'check' : entry.dryRun ? 'dry run' : 'pull request run', mode: entry.mode || null, sources: entry.sources || null, active: false });
   }
   for (const run of runs) {
     const id = String(run.id);
@@ -503,6 +529,7 @@ function mergeRuns(index, runs, tool) {
     row.run = run;
     row.kind = row.report ? row.kind : runKind(run, null);
     row.mode ??= ALL_MODES.find((mode) => (run.display_title || '').includes(mode.label))?.value || null;
+    row.sources ??= tool?.sources ? titleSources(tool, run.display_title) : null;
     row.active = run.status !== 'completed';
     rows.set(id, row);
   }
@@ -543,7 +570,7 @@ function runList(tool, rows) {
     h('tbody', {}, rows.map((row) =>
       h('tr', { class: row.report ? 'clickable' : '', onclick: row.report ? () => showTab(`tools/${tool.id}/run/${row.id}`) : null },
         h('td', { class: 'small' }, when(row.startedAt)),
-        h('td', {}, row.kind === 'dry run' ? pill('dry run') : row.kind === 'pull request run' ? pill('PR', 'ok') : pill(row.kind), row.mode ? h('div', { class: 'small muted' }, modeName(row.mode)) : null),
+        h('td', {}, row.kind === 'dry run' ? pill('dry run') : row.kind === 'pull request run' ? pill('PR', 'ok') : pill(row.kind), row.mode ? h('div', { class: 'small muted' }, runKindLabel(tool, row.mode, row.sources, '')) : null),
         h('td', {}, result(row)),
         h('td', {}, row.report && !tool.reportOnly ? guardPill(row.report.guard) : ''),
         h('td', {}, row.run ? rowLink('Log', row.run.html_url) : row.report?.runUrl ? rowLink('Log', row.report.runUrl) : ''))))));
@@ -570,7 +597,7 @@ async function showRun(tool, runId) {
   view(
     h('div', { class: 'card stack' },
       h('div', { class: 'row spread' },
-        h('h2', { class: toolMark(tool) ? 'tool-heading' : '' }, toolMark(tool), `${tool.name} · ${reportKind(report)}`),
+        h('h2', { class: toolMark(tool) ? 'tool-heading' : '' }, toolMark(tool), `${tool.name} · ${reportKind(report, tool)}`),
         h('div', { class: 'row' },
           h('button', { type: 'button', class: 'ghost', onclick: () => showTab(`tools/${tool.id}`) }, `All ${tool.name} runs`),
           report.runUrl ? link('Log on GitHub', report.runUrl) : null)),
@@ -609,7 +636,7 @@ function runSummary(tool, report, ctx = {}) {
   const runFailed = ctx.run?.status === 'completed' && ctx.run.conclusion !== 'success';
   const box = h('div', { class: 'summary stack' },
     h('div', { class: 'row small' },
-      ctx.review ? null : isReportOnly(report) ? pill('Check') : pill(`${report.options?.mode ? `${modeName(report.options.mode)} · ` : ''}${report.dryRun ? 'Dry run' : 'Pull request run'}`, report.dryRun ? '' : 'ok'),
+      ctx.review ? null : isReportOnly(report) ? pill('Check') : pill(`${report.options?.mode ? `${modeName(report.options.mode)} · ` : ''}${narrowSources(tool, report.options?.sources) ? `${sourcesName(tool, report.options.sources)} · ` : ''}${report.dryRun ? 'Dry run' : 'Pull request run'}`, report.dryRun ? '' : 'ok'),
       isReportOnly(report) ? null : guardPill(guard),
       errors.length ? pill(plural(errors.length, 'error'), 'warn') : pill('no errors', 'ok'),
       h('span', { class: 'muted' }, `${ctx.review ? 'Run ' : ''}${when(report.startedAt)}${duration(report) ? ` · took ${duration(report)}` : ''}`)),
@@ -631,6 +658,10 @@ function runSummary(tool, report, ctx = {}) {
   if (explained.info?.length) box.append(h('ul', { class: 'info small muted' }, explained.info.map((line) => h('li', {}, line))));
   const sources = sourcesLine(report);
   if (sources) box.append(sources);
+  // A run that read one source: what that leaves out.
+  if (narrowSources(tool, report.options?.sources)) {
+    box.append(h('p', { class: 'small muted' }, `${sourcesName(tool, report.options.sources)}: ${findSources(tool, report.options.sources)?.help || ''}`));
+  }
   const compared = ctx.previous ? compareLine(tool, report, ctx.previous) : null;
   if (compared) box.append(h('p', { class: 'small' }, compared));
   if (!ctx.review) {
@@ -980,7 +1011,7 @@ function reportToText(tool, report) {
   const lines = [
     `${tool.title} run ${report.runId}`,
     `Started: ${report.startedAt}  Finished: ${report.finishedAt || '?'}`,
-    `Kind: ${reportKind(report)}  Guard: ${report.guard?.outcome || '?'}${report.options ? `  Options: ${Object.entries(report.options).map(([key, value]) => `${key}=${value}`).join(', ')}` : ''}`,
+    `Kind: ${reportKind(report, tool)}  Guard: ${report.guard?.outcome || '?'}${report.options ? `  Options: ${Object.entries(report.options).map(([key, value]) => `${key}=${value}`).join(', ')}` : ''}`,
     report.runUrl ? `Log: ${report.runUrl}` : '',
     '',
     `RESULT: ${explained.headline}`,

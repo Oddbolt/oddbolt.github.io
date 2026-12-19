@@ -46,7 +46,7 @@ async function reviewCard(pr) {
       h('h2', { class: toolMark(tool) ? 'tool-heading' : '' }, toolMark(tool), `#${pr.number} ${pr.title}`),
       link('Open on GitHub', pr.html_url)),
     h('div', { class: 'row small muted' },
-      `${tool ? `Opened by ${tool.name}${prMode(pr) ? ` (${modeName(prMode(pr))})` : ''}` : 'Your change'} · updated ${when(pr.updated_at)}`,
+      `${tool ? `Opened by ${tool.name}${prMode(pr) ? ` (${runKindLabel(tool, prMode(pr), titleSources(tool, pr.title), '')})` : ''}` : 'Your change'} · updated ${when(pr.updated_at)}`,
       ...pr.labels.map((label) => pill(label.name)),
       ...checkPills),
     h('div', { class: `banner is-${status.kind}` }, h('strong', {}, status.title), ' ', status.text),

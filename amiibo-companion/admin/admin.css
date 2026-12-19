@@ -252,6 +252,8 @@ input.hex { width: 96px; margin: 0; font-family: ui-monospace, monospace; text-t
 .modes label.mode input { width: auto; margin: 3px 0 0; }
 .modes label.mode:has(input:checked) { border-color: var(--accent); background: var(--raised); }
 .modes .mode-help { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+label.sources { max-width: 360px; }
+label.sources .source-help { display: block; font-weight: 400; font-size: 12px; margin-top: 4px; }
 
 /* ─── Style: rays and motion, like the app ─────────────────────────────── */
 

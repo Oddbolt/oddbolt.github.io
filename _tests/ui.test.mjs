@@ -219,14 +219,42 @@ test('Data Doctor: Run check starts its workflow with no inputs', async () => {
   assert.deepEqual(dispatch.body, { ref: 'main', inputs: {} });
 });
 
-test('eBrowse: a dry run sends the chosen mode', async () => {
-  await open('tools/ebrowse');
+test('eBrowse: a dry run sends the chosen mode and sources', async () => {
+  const shown = await open('tools/ebrowse');
+  // A run that read one source says so in the run list.
+  assert.match(shown, /Find new \(amiibo life only\)/);
   await page.locator('#view input[type=radio][value=update]').check();
   writes.length = 0;
   await page.click('#view button:has-text("Dry run")');
   await confirm('Run');
   const dispatch = writes.find((write) => write.path.endsWith('/dispatches'));
-  assert.deepEqual(dispatch?.body, { ref: 'main', inputs: { dry_run: 'true', mode: 'update' } });
+  assert.deepEqual(dispatch?.body, { ref: 'main', inputs: { dry_run: 'true', mode: 'update', sources: 'all' } });
+});
+
+test('eBrowse: one source only; a pull request run warns what the open pull request would lose', async () => {
+  await open('tools/ebrowse');
+  await page.locator('#view input[type=radio][value=full]').check();
+  await page.selectOption('#view label.sources select', 'amiiboapi');
+  assert.match(await page.locator('#view label.sources').innerText(), /Release dates aren’t corrected/);
+  writes.length = 0;
+  await page.click('#view button:has-text("Run and open PR")');
+  const warning = await page.locator('dialog').innerText();
+  assert.match(warning, /Replaces pull request #12 \(Full sweep\)/);
+  assert.match(warning, /A Full sweep run \(AmiiboAPI only\) rebuilds it, so what amiibo life found would be dropped\. Choose All sources to keep it\./);
+  await confirm('Run');
+  const dispatch = writes.find((write) => write.path.endsWith('/dispatches'));
+  assert.deepEqual(dispatch?.body, { ref: 'main', inputs: { dry_run: 'false', mode: 'full', sources: 'amiiboapi' } });
+});
+
+test('eBrowse from Home: the dialog has both pickers, sources default to all', async () => {
+  await open('home');
+  await page.locator('#view .card.tool', { hasText: 'eBrowse' }).locator('button', { hasText: 'Dry run' }).click();
+  assert.equal(await page.locator('dialog label.sources select').inputValue(), 'all');
+  await page.locator('dialog select').selectOption('amiibo-life');
+  writes.length = 0;
+  await confirm('Run');
+  const dispatch = writes.find((write) => write.path.endsWith('/dispatches'));
+  assert.deepEqual(dispatch?.body, { ref: 'main', inputs: { dry_run: 'true', mode: 'new', sources: 'amiibo-life' } });
 });
 
 test('Guessed values look right writes only provenance, straight to main', async () => {
