@@ -1,0 +1,248 @@
+{
+  "format": 1,
+  "updated": "2026-12-23",
+  "tip": {
+    "text": "JCost is free. Did it save you money?",
+    "button": "Leave a tip",
+    "url": "https://ko-fi.com/oddboltbot",
+    "avatar": "data:image/webp;base64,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"
+  },
+  "fees": {
+    "checked": "2026-12-23",
+    "recheckFrom": "2027-02-01",
+    "maxGrams": 3000,
+    "proxies": [
+      {
+        "id": "buyee",
+        "name": "Buyee",
+        "links": {
+          "mercari": "https://buyee.jp/mercari/item/{id}",
+          "yahoo": "https://buyee.jp/item/jdirectitems/auction/{id}"
+        },
+        "service": {
+          "mercari": 500,
+          "yahoo": 500
+        },
+        "packing": null,
+        "paymentPct": 0,
+        "paymentFixed": 0,
+        "usdMarkupPct": 4.9,
+        "note": "Leaves out Buyee's optional protection plans (¥0 to ¥500).",
+        "unlistedFee": false,
+        "shipping": [
+          {
+            "label": "ECMS",
+            "tracked": true,
+            "steps": [
+              [500, 1967],
+              [1000, 2517],
+              [1500, 3069],
+              [2000, 3619],
+              [2500, 3896],
+              [3000, 4091]
+            ],
+            "customsYen": 800
+          }
+        ]
+      },
+      {
+        "id": "fromjapan",
+        "name": "FROM JAPAN",
+        "links": {
+          "mercari": "https://www.fromjapan.co.jp/japan/en/special/order/confirm/https%3A%2F%2Fjp.mercari.com%2Fitem%2F{id}/13_1/",
+          "yahoo": "https://www.fromjapan.co.jp/japan/en/auction/yahoo/input/{id}/"
+        },
+        "service": {
+          "mercari": 500,
+          "yahoo": 500
+        },
+        "packing": null,
+        "paymentPct": 0,
+        "paymentFixed": 0,
+        "usdMarkupPct": 4.8,
+        "note": "Its calculator shows no separate customs fee.",
+        "unlistedFee": false,
+        "shipping": [
+          {
+            "label": "ECMS",
+            "tracked": true,
+            "steps": [
+              [500, 2829],
+              [1000, 3548],
+              [1500, 4302],
+              [2000, 4955],
+              [2500, 5624],
+              [3000, 6227]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "zenmarket",
+        "name": "ZenMarket",
+        "links": {
+          "mercari": "https://zenmarket.jp/product.aspx?shop=mercari&itemCode={id}",
+          "yahoo": "https://zenmarket.jp/auction.aspx?itemCode={id}"
+        },
+        "service": {
+          "mercari": 800,
+          "yahoo": 800
+        },
+        "packing": null,
+        "paymentPct": 0.035,
+        "paymentFixed": 0,
+        "usdMarkupPct": 4.1,
+        "note": "Assumes a card or PayPal deposit at 3.5%.",
+        "unlistedFee": true,
+        "shipping": [
+          {
+            "label": "Airmail",
+            "tracked": false,
+            "steps": [
+              [100, 1483],
+              [200, 1725],
+              [300, 1966],
+              [400, 2208],
+              [500, 2449],
+              [600, 2691],
+              [700, 2932],
+              [800, 3174],
+              [1000, 3657],
+              [1200, 4140],
+              [1500, 4864],
+              [2000, 6072]
+            ]
+          },
+          {
+            "label": "ECMS",
+            "tracked": true,
+            "steps": [
+              [500, 2805],
+              [1000, 3366],
+              [1500, 3961],
+              [2000, 4811],
+              [2500, 5168],
+              [3000, 5763]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "neokyo",
+        "name": "Neokyo",
+        "links": {
+          "mercari": "https://neokyo.com/en/product/mercari/{id}",
+          "yahoo": "https://neokyo.com/en/product/yahoo/{id}"
+        },
+        "service": {
+          "mercari": 350,
+          "yahoo": 350
+        },
+        "packing": {
+          "base": 500,
+          "upToKg": 2,
+          "perExtraKg": 150
+        },
+        "paymentPct": 0.036,
+        "paymentFixed": 40,
+        "usdMarkupPct": 4,
+        "note": "Assumes PayPal, at 3.6% plus ¥40 per payment and 4% to convert yen.",
+        "unlistedFee": false,
+        "shipping": [
+          {
+            "label": "DHL",
+            "tracked": true,
+            "steps": [
+              [500, 4555],
+              [1000, 5045],
+              [1500, 5536],
+              [2000, 6025],
+              [2500, 8796],
+              [3000, 9163]
+            ],
+            "customsUsd": {
+              "min": 17.5,
+              "pct": 0.025
+            },
+            "billedLater": true
+          },
+          {
+            "label": "FedEx",
+            "tracked": true,
+            "steps": [
+              [500, 4887],
+              [1000, 5592],
+              [1500, 6292],
+              [2000, 6954],
+              [2500, 7624],
+              [3000, 8334]
+            ],
+            "dutyPct": 13.4,
+            "customsYen": 150,
+            "customsUsd": {
+              "min": 15,
+              "pct": 0.02
+            }
+          }
+        ]
+      }
+    ],
+    "itemTypes": [
+      {
+        "id": "card",
+        "label": "Single card",
+        "grams": 100,
+        "each": 20,
+        "dutyPct": 12.5,
+        "shipOut": 5
+      },
+      {
+        "id": "small",
+        "label": "Game, small item",
+        "grams": 300,
+        "each": 150,
+        "dutyPct": 12.5,
+        "shipOut": 6
+      },
+      {
+        "id": "box",
+        "label": "Sealed box, toy",
+        "grams": 600,
+        "each": 450,
+        "dutyPct": 12.5,
+        "shipOut": 10
+      },
+      {
+        "id": "figure",
+        "label": "Boxed figure",
+        "grams": 1200,
+        "each": 1000,
+        "dutyPct": 12.5,
+        "shipOut": 14
+      },
+      {
+        "id": "media",
+        "label": "Book, CD, Blu-ray",
+        "grams": 500,
+        "each": 400,
+        "dutyPct": 0,
+        "shipOut": 5
+      }
+    ],
+    "ebay": {
+      "pct": {
+        "card": 13.25,
+        "small": 13.6,
+        "box": 13.6,
+        "figure": 13.6,
+        "media": 15.3
+      },
+      "capUsd": 7500,
+      "pctOverCap": 2.35,
+      "perOrder": 0.4,
+      "perSmallOrder": 0.3,
+      "salesTaxPct": 8
+    },
+    "unknownDomesticShipping": 700
+  }
+}

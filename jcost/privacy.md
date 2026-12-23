@@ -28,7 +28,7 @@ This information is not saved, and it is not sent to us or to anyone else, excep
 
 JCost saves your settings in Chrome: which services to compare, theme, panel position, open tab, target profit, tracked shipping, and whether the panel is on or hidden. If Chrome sync is turned on, Google syncs these settings between your own devices under the [Google Privacy Policy](https://policies.google.com/privacy).
 
-JCost also saves the latest exchange rate on your computer. Anything else you type in the panel is not saved.
+JCost also saves the latest exchange rate, service links, and prices on your computer. Anything else you type in the panel is not saved.
 
 Removing JCost from Chrome deletes what it saved on that computer.
 
@@ -37,6 +37,7 @@ Removing JCost from Chrome deletes what it saved on that computer.
 | Service | When | Information involved |
 | --- | --- | --- |
 | [Frankfurter](https://frankfurter.dev/) (api.frankfurter.dev) | At most twice a day while you view listings, to get the yen to dollar exchange rate | IP address and standard request information, as with any website. Nothing about you or the listings you view. |
+| [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) (raw.githubusercontent.com) | About once a day while you use JCost, to get our current service links, prices, and tip link | IP address and standard request information, as with any website. Nothing about you or the listings you view. |
 | Buyee, FROM JAPAN, ZenMarket, or Neokyo | Only when you click an "Open on" button | Your browser opens that listing on the service you picked. That website's own privacy policy applies. |
 | [Ko-fi](https://ko-fi.com/home/privacy) | Only when you click "Leave a tip" | Your browser opens our Ko-fi page. If you leave a tip, Ko-fi and its payment provider handle the payment under their own policies. They share details of the tip with us, such as your name, email address, and message. JCost itself receives nothing. |
 
