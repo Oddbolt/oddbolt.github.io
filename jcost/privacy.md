@@ -5,7 +5,7 @@ description: How the JCost browser extension handles your information.
 permalink: /jcost/privacy.html
 ---
 
-**JCost for Chrome**<br>
+**JCost for Chrome and Firefox**<br>
 Developer: Oddbolt<br>
 Effective date: December 23, 2026
 
@@ -26,11 +26,11 @@ This information is not saved, and it is not sent to us or to anyone else, excep
 
 ## 3. What JCost saves
 
-JCost saves your settings in Chrome: which services to compare, theme, panel position, open tab, target profit, tracked shipping, and whether the panel is on or hidden. If Chrome sync is turned on, Google syncs these settings between your own devices under the [Google Privacy Policy](https://policies.google.com/privacy).
+JCost saves your settings in your browser: which services to compare, theme, panel position, open tab, target profit, tracked shipping, and whether the panel is on or hidden. If you use your browser's sync, Google (for Chrome) or Mozilla (for Firefox) syncs these settings between your own devices, under the [Google Privacy Policy](https://policies.google.com/privacy) or the [Firefox Privacy Notice](https://www.mozilla.org/privacy/firefox/).
 
 JCost also saves the latest exchange rate, service links, and prices on your computer. Anything else you type in the panel is not saved.
 
-Removing JCost from Chrome deletes what it saved on that computer.
+Removing JCost deletes what it saved on that computer.
 
 ## 4. What JCost connects to
 
