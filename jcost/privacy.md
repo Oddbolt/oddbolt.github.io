@@ -16,7 +16,7 @@ JCost estimates what a listing on Mercari Japan or Yahoo Auctions Japan costs to
 - **No account is required.**
 - **The listings you view stay on your computer.** We never receive them.
 - **There are no ads, analytics, or tracking.**
-- **We do not collect, sell, or share your personal information.**
+- **JCost does not collect, sell, or share your personal information.**
 
 ## 2. What JCost reads
 
@@ -38,6 +38,7 @@ Removing JCost from Chrome deletes what it saved on that computer.
 | --- | --- | --- |
 | [Frankfurter](https://frankfurter.dev/) (api.frankfurter.dev) | At most twice a day while you view listings, to get the yen to dollar exchange rate | IP address and standard request information, as with any website. Nothing about you or the listings you view. |
 | Buyee, FROM JAPAN, ZenMarket, or Neokyo | Only when you click an "Open on" button | Your browser opens that listing on the service you picked. That website's own privacy policy applies. |
+| [Ko-fi](https://ko-fi.com/home/privacy) | Only when you click "Leave a tip" | Your browser opens our Ko-fi page. If you leave a tip, Ko-fi and its payment provider handle the payment under their own policies. They share details of the tip with us, such as your name, email address, and message. JCost itself receives nothing. |
 
 ## 5. Limited use
 
@@ -46,6 +47,8 @@ JCost's use of information complies with the [Chrome Web Store User Data Policy]
 ## 6. Information you send us
 
 If you contact us by email, we receive your email address and the contents of your message. We use them only to respond to you, and we delete them when they are no longer needed for that purpose.
+
+Tips are optional and unlock nothing in JCost. We use the details Ko-fi shares with us only to process the tip and to thank you.
 
 ## 7. Children's privacy
 
