@@ -1,0 +1,24 @@
+{%- comment -%}
+  One app from _data/apps.yml.
+    id: the app's id
+    full: true adds its name, summary and a link to its page (for the Apps page)
+{%- endcomment -%}
+{%- assign app = site.data.apps | where: 'id', include.id | first -%}
+<div class="app-card">
+{%- if include.full -%}
+<a class="app-icon" href="{{ app.url | relative_url }}" tabindex="-1" aria-hidden="true"><img src="{{ app.icon | relative_url }}" alt="" width="88" height="88"></a>
+{%- else -%}
+<div class="app-icon" role="img" aria-label="{{ app.name }} icon" style="background-image: url('{{ app.icon | relative_url }}')"></div>
+{%- endif -%}
+<div class="app-info">
+{%- if include.full -%}
+<h2 class="app-name"><a href="{{ app.url | relative_url }}">{{ app.name }}</a></h2>
+<p>{{ app.summary }}</p>
+{%- endif -%}
+<p class="app-meta"><strong>{{ app.platform }}</strong><br>{{ app.status }}</p>
+<div class="app-links">
+{%- if include.full -%}<a href="{{ app.url | relative_url }}">About {{ app.name }}</a>{%- endif -%}
+{%- for link in app.links -%}<a href="{{ link.url }}">{{ link.text }}</a>{%- endfor -%}
+</div>
+</div>
+</div>

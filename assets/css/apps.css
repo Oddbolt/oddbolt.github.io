@@ -1,0 +1,125 @@
+/* App cards and screenshots (_includes/app-card.html). Colours come from the theme. */
+
+.app-card {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+  margin: 0 0 1.5rem;
+}
+
+.app-card + .app-card {
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--main-border-color);
+}
+
+.app-icon {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  background: center / contain no-repeat;
+}
+
+.content a.app-icon {
+  border-bottom: 0;
+}
+
+/* The theme's loading shimmer would show around the icon's rounded corners. */
+.app-icon.shimmer,
+.content .app-card .img-link.shimmer {
+  background: none;
+}
+
+.app-icon.shimmer::before,
+.content .app-card .img-link.shimmer::before {
+  display: none;
+}
+
+.app-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.content .app-name {
+  margin: 0 0 0.25rem;
+  font-size: 1.35rem;
+}
+
+.content .app-name a {
+  border-bottom: 0;
+  color: var(--heading-color);
+}
+
+.app-info p {
+  margin-bottom: 0.5rem;
+}
+
+.app-meta {
+  font-size: 0.95rem;
+}
+
+.app-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.content .app-links a {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--btn-border-color);
+  border-radius: 0.5rem;
+  color: var(--link-color);
+  font-size: 0.9rem;
+}
+
+.content .app-links a:hover {
+  border-color: var(--link-color);
+}
+
+/* Screenshots: phones scroll sideways in one row, wide ones sit two by two. */
+.shots {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.75rem;
+}
+
+.content .shots a.popup {
+  flex: 0 0 auto;
+  width: 190px;
+  margin: 0 !important;
+  border-radius: 0.75rem;
+}
+
+.shots img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+}
+
+.shots-wide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.content .shots-wide a.popup {
+  width: auto;
+}
+
+/* App pages open with the app's icon, so their banner is only for the home page and link previews. */
+article:has(.app-card) > header .preview-img,
+article:has(.app-card) > header figcaption {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .app-card {
+    gap: 1rem;
+  }
+
+  .app-icon {
+    flex-basis: 64px;
+    width: 64px;
+    height: 64px;
+  }
+}

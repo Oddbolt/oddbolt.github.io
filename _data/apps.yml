@@ -1,0 +1,30 @@
+# Every app on the site: the Apps page and the card at the top of each app's page.
+# When an app goes live, change its status and add the store link first in links.
+
+- id: amiibo-companion
+  name: Amiibo Companion
+  url: /amiibo-companion/
+  icon: /amiibo-companion/images/icon.png
+  platform: Android app
+  summary: Track the amiibo you own, keep a wishlist, and see what's missing.
+  status: In testing. Coming soon to Google Play.
+  links:
+    - text: Privacy policy
+      url: /amiibo-companion/privacy.html
+    - text: Support
+      url: mailto:oddbolt.dev@gmail.com?subject=Amiibo%20Companion
+
+- id: jcost
+  name: JCost
+  url: /jcost/
+  icon: /jcost/images/icon.png
+  platform: Chrome and Firefox extension
+  summary: See what a Mercari Japan or Yahoo Auctions Japan listing really costs in the US.
+  status: Coming soon to the Chrome Web Store and Firefox Add-ons.
+  links:
+    - text: Privacy policy
+      url: /jcost/privacy.html
+    - text: Support
+      url: mailto:oddbolt.dev@gmail.com?subject=JCost
+    - text: Leave a tip
+      url: https://ko-fi.com/oddboltbot
