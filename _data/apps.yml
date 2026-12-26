@@ -24,6 +24,8 @@
   links:
     - text: Privacy policy
       url: /jcost/privacy.html
+    - text: Terms of sale
+      url: /jcost/terms.html
     - text: Support
       url: mailto:oddbolt.dev@gmail.com?subject=JCost
     - text: Leave a tip

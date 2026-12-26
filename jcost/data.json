@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "tip": {
     "text": "JCost is free. Did it save you money?",
     "button": "Leave a tip",
@@ -14,6 +14,7 @@
     "proxies": [
       {
         "id": "buyee",
+        "freeDays": 30,
         "name": "Buyee",
         "links": {
           "mercari": "https://buyee.jp/mercari/item/{id}",
@@ -79,6 +80,7 @@
       },
       {
         "id": "zenmarket",
+        "freeDays": 60,
         "name": "ZenMarket",
         "links": {
           "mercari": "https://zenmarket.jp/product.aspx?shop=mercari&itemCode={id}",
@@ -190,25 +192,28 @@
     "itemTypes": [
       {
         "id": "card",
-        "label": "Single card",
+        "label": "Card",
         "grams": 100,
         "each": 20,
+        "inLot": 3,
         "dutyPct": 12.5,
         "shipOut": 5
       },
       {
         "id": "small",
-        "label": "Game, small item",
+        "label": "Game or small item",
         "grams": 300,
         "each": 150,
+        "inLot": 60,
         "dutyPct": 12.5,
         "shipOut": 6
       },
       {
         "id": "box",
-        "label": "Sealed box, toy",
+        "label": "Sealed box or toy",
         "grams": 600,
         "each": 450,
+        "inLot": 450,
         "dutyPct": 12.5,
         "shipOut": 10
       },
@@ -217,14 +222,16 @@
         "label": "Boxed figure",
         "grams": 1200,
         "each": 1000,
+        "inLot": 1000,
         "dutyPct": 12.5,
         "shipOut": 14
       },
       {
         "id": "media",
-        "label": "Book, CD, Blu-ray",
+        "label": "Book, CD or Blu-ray",
         "grams": 500,
         "each": 400,
+        "inLot": 200,
         "dutyPct": 0,
         "shipOut": 5
       }
@@ -243,6 +250,16 @@
       "perSmallOrder": 0.3,
       "salesTaxPct": 8
     },
+    "mercari": {
+      "filter": {
+        "status": "on_sale",
+        "item_types": "mercari",
+        "shipping_payer_id": "2",
+        "d664efe3-ae5a-4824-b729-e789bf93aba9": "B38F1DC9286E0B80812D9B19DB14298C1FF1116CA8332D9EE9061026635C9088"
+      },
+      "usdMarkupPct": 4.85
+    },
+    "plusPrice": "$4.99",
     "unknownDomesticShipping": 700
   }
 }
