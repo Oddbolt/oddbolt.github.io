@@ -7,7 +7,7 @@ permalink: /jcost/privacy.html
 
 **JCost for Chrome and Firefox**<br>
 Developer: Oddbolt<br>
-Effective date: December 25, 2026
+Effective date: December 26, 2026
 
 ## 1. Summary
 
@@ -18,12 +18,14 @@ JCost estimates what listings on Mercari Japan and Yahoo Auctions Japan cost to 
 - **You don't need an account.** If you buy JCost Plus, the optional paid upgrade, your email address is used to confirm the purchase.
 - **We don't sell your information.**
 
+JCost Plus is only in the Firefox version. The Chrome version only works on listings. It has no saved items, profit tracker, or payments, so the parts of this policy about those don't apply to it.
+
 ## 2. What JCost reads
 
 JCost only works on jp.mercari.com and auctions.yahoo.co.jp.
 
 - **On a listing**, it reads the price, shipping, title, category, listing number, and when an auction ends.
-- **On a search page**, it reads which search it is and which filters are on. With JCost Plus, it also reads the price, shipping, title, photo address, listing number, and end time of each result.
+- **On a search page**, the Firefox version reads which search it is and which filters are on. With JCost Plus, it also reads the price, shipping, title, photo address, listing number, and end time of each result.
 
 JCost uses this only to show costs and profit, to link to the same listing on each service, and to save the listings you choose to save.
 

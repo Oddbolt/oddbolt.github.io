@@ -5,13 +5,13 @@ description: What you get with JCost Plus, how payment works, and refunds.
 permalink: /jcost/terms.html
 ---
 
-**JCost Plus for Chrome and Firefox**<br>
+**JCost Plus for Firefox**<br>
 Seller: Oddbolt<br>
-Effective date: December 25, 2026
+Effective date: December 26, 2026
 
 ## What you get
 
-JCost is free. JCost Plus is an optional upgrade that adds:
+JCost is free. JCost Plus is an optional upgrade for the Firefox version. The Chrome version doesn't have it. JCost Plus adds:
 
 - Totals and profit on Mercari Japan and Yahoo Auctions Japan search pages
 - Saved items, with the cost of shipping them in one box and the auctions that end soonest
@@ -21,11 +21,11 @@ JCost is free. JCost Plus is an optional upgrade that adds:
 
 - JCost Plus costs $4.99 in US dollars. The checkout page shows the full amount, including any tax, before you pay.
 - You pay once. It isn't a subscription, and nothing renews.
-- Oddbolt sells JCost Plus. Google and Mozilla do not. ExtensionPay handles the purchase and Stripe processes the payment.
+- Oddbolt sells JCost Plus. Mozilla does not. ExtensionPay handles the purchase and Stripe processes the payment.
 
 ## Using it on your computers
 
-JCost Plus is for your own use, on any of your computers with Chrome or Firefox. On another computer, click "I already bought it" and log in with the email address you paid with. If ExtensionPay says that address has been used too many times, email us and we'll sort it out.
+JCost Plus is for your own use, on any of your computers with Firefox. On another computer, click "I already bought it" and log in with the email address you paid with. If ExtensionPay says that address has been used too many times, email us and we'll sort it out.
 
 ## Refunds
 
