@@ -20,8 +20,10 @@
   icon: /jcost/images/icon.png
   platform: Chrome and Firefox extension
   summary: See what a Mercari Japan or Yahoo Auctions Japan listing really costs in the US.
-  status: Coming soon to the Chrome Web Store and Firefox Add-ons.
+  status: Out now for Firefox. Coming soon to the Chrome Web Store.
   links:
+    - text: Get it for Firefox
+      url: https://addons.mozilla.org/firefox/addon/jcost-japan-import-calculator/
     - text: Privacy policy
       url: /jcost/privacy.html
     - text: Terms of sale
